@@ -12,9 +12,9 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 결제 페�
 
 이 글은 사건 대응이 아니라 그 뒤의 timeout 재설계를 따라갑니다. 중심은 timeout 값 사이의 관계입니다. 검토한 선택지와, 그 선택지를 고르거나 버린 이유를 순서대로 적었습니다.
 
-흐름에는 서버 셋과 외부 파트너가 있습니다. 사용자가 결제 정보를 입력하는 화면을 내는 서버를 결제 페이지 서버라고 부르겠습니다. 국내 PG가 결제창이라고 부르는 화면이고, PCI DSS 용어집의 Payment Page에 해당합니다.[^pci] 이 서버가 호출 사슬의 가장 바깥입니다. 그다음 서버는 코어 서비스의 내부 승인과 웹훅 서버 호출을 순서대로 엮으므로 오케스트레이터라고 부릅니다. 외부 파트너 API를 부르는 가장 안쪽 서버는 웹훅 서버라고 부릅니다.
+요청이 들어오는 패턴은 둘입니다. 결제 페이지 패턴에서는 사용자가 결제 페이지에서 결제 정보를 입력하고, 요청이 코어 서비스와 외부 파트너를 모두 거칩니다. 실시간 동기 API 패턴에서는 연동 서버로 들어온 요청이 오케스트레이터를 거쳐 코어 서비스까지만 갑니다. 이 글의 timeout 사슬은 결제 페이지 패턴에만 있습니다. 호출이 세 겹으로 중첩되고 외부 파트너의 확정까지 기다리는 패턴은 이쪽뿐입니다.
 
-연동 서버로 들어오는 요청도 오케스트레이터를 거칩니다. 다만 이 경로는 코어 서비스까지만 가고 웹훅 서버를 거치지 않습니다. 이 글이 다루는 timeout 사슬은 결제 페이지 서버에서 시작하는 경로입니다.
+결제 페이지 패턴의 서버는 셋입니다. 사용자가 결제 정보를 입력하는 화면을 내는 서버를 결제 페이지 서버라고 부르겠습니다. 국내 PG가 결제창이라고 부르는 화면이고, PCI DSS 용어집의 Payment Page에 해당합니다.[^pci] 이 서버가 호출 사슬의 가장 바깥입니다. 그다음 서버는 코어 서비스의 내부 승인과 웹훅 서버 호출을 순서대로 엮으므로 오케스트레이터라고 부릅니다. 외부 파트너 API를 부르는 가장 안쪽 서버는 웹훅 서버라고 부릅니다.
 
 <figure class="tb-fig">
 <style>
@@ -49,28 +49,34 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 결제 페�
 .tb-fig .sep{stroke:var(--border);stroke-width:1;}
 .tb-fig figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;}
 </style>
-<svg viewBox="0 0 680 312" role="img" aria-label="우리 시스템 안에 결제 페이지 서버, 연동 서버, 오케스트레이터, 코어 서비스, 웹훅 서버가 있고 외부 파트너는 밖에 있습니다. 결제 페이지 서버는 read 60초로 오케스트레이터를 부르고, 오케스트레이터는 먼저 코어 서비스의 내부 승인(앞 구간, 최대 20초)을 끝낸 뒤 read 60초로 웹훅 서버를 부르며, 웹훅 서버는 외부 파트너에 조회와 확정을 보냅니다. 연동 서버로 들어온 요청은 오케스트레이터를 거쳐 코어 서비스까지만 갑니다. 결제 페이지 서버가 timeout이면 내부 승인을 취소하고 외부 파트너에 거절을 통지하고, 웹훅 서버가 실패하면 내부 승인을 보상 취소합니다.">
+<svg viewBox="0 0 680 458" role="img" aria-label="위 패널, 결제 페이지 패턴: 사용자가 결제 페이지 서버를 부르고, 결제 페이지 서버는 read 60초로 오케스트레이터를 부릅니다. 오케스트레이터는 먼저 코어 서비스의 내부 승인(앞 구간, 최대 20초)을 끝낸 뒤 read 60초로 웹훅 서버를 부르고, 웹훅 서버는 외부 파트너에 조회와 확정을 보냅니다. 결제 페이지 서버가 timeout이면 내부 승인을 취소하고 외부 파트너에 거절을 통지하고, 웹훅 서버가 실패하면 내부 승인을 보상 취소합니다. 아래 패널, 실시간 동기 API 패턴: 연동 서버로 들어온 요청은 오케스트레이터를 거쳐 코어 서비스까지만 가고 웹훅 서버와 외부 파트너를 거치지 않습니다.">
 <defs><marker id="tb-ah-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-wh-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker><marker id="tb-rh-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="rh"/></marker></defs>
-<rect class="bd" x="80" y="40" width="434" height="264" rx="10"/><text class="m" x="92" y="296">우리 시스템</text>
-<rect class="b" x="8" y="130" width="62" height="36" rx="6"/><text class="t" x="39" y="152.5" text-anchor="middle">사용자</text>
-<rect class="bk" x="88" y="130" width="112" height="36" rx="6"/><text class="tb" x="144" y="152.5" text-anchor="middle">결제 페이지 서버</text>
-<rect class="bk" x="88" y="188" width="112" height="36" rx="6"/><text class="tb" x="144" y="210.5" text-anchor="middle">연동 서버</text>
-<rect class="bk" x="290" y="130" width="116" height="94" rx="6"/><text class="tb" x="348" y="181.5" text-anchor="middle">오케스트레이터</text>
-<rect class="b" x="418" y="66" width="90" height="36" rx="6"/><text class="t" x="463" y="88.5" text-anchor="middle">코어 서비스</text>
-<rect class="bk" x="418" y="236" width="90" height="36" rx="6"/><text class="tb" x="463" y="258.5" text-anchor="middle">웹훅 서버</text>
-<rect class="b" x="580" y="236" width="96" height="36" rx="6"/><text class="t" x="628" y="258.5" text-anchor="middle">외부 파트너</text>
-<line class="a" x1="70" y1="148" x2="86" y2="148" marker-end="url(#tb-ah-a)"/>
-<text class="m" x="10" y="198">연동 요청</text><line class="a" x1="10" y1="206" x2="86" y2="206" marker-end="url(#tb-ah-a)"/>
-<line class="a" x1="200" y1="148" x2="288" y2="148" marker-end="url(#tb-ah-a)"/><text class="m" x="244" y="140" text-anchor="middle">read 60초</text>
-<line class="a" x1="200" y1="206" x2="288" y2="206" marker-end="url(#tb-ah-a)"/><text class="m" x="144" y="240" text-anchor="middle">웹훅 서버 미경유</text>
-<path class="a" d="M348,130 L348,94 L416,94" marker-end="url(#tb-ah-a)"/><text class="m" x="340" y="114" text-anchor="end">① 앞 구간, 최대 20초</text>
-<path class="a" d="M348,224 L348,254 L416,254" marker-end="url(#tb-ah-a)"/><text class="m" x="340" y="248" text-anchor="end">② read 60초</text>
-<line class="a" x1="508" y1="254" x2="578" y2="254" marker-end="url(#tb-ah-a)"/><text class="m" x="520" y="246">조회, 확정</text><text class="m" x="520" y="270">회당 8초</text>
-<path class="fa" d="M176,130 L176,74 L416,74" marker-end="url(#tb-wh-a)"/><text class="wl" x="186" y="68">timeout이면 내부 승인 취소</text>
-<path class="fa" d="M126,130 L126,24 L628,24 L628,234" marker-end="url(#tb-wh-a)"/><text class="wl" x="136" y="18">timeout이면 외부에 거절 통지</text>
-<path class="fa" d="M490,234 L490,104" marker-end="url(#tb-wh-a)"/><text class="wl" x="482" y="160" text-anchor="end">실패하면</text><text class="wl" x="482" y="176" text-anchor="end">보상 취소</text>
+<rect class="pn" x="4" y="4" width="672" height="326" rx="8"/><text class="tb" x="16" y="26">결제 페이지 패턴: 이 글의 timeout 사슬</text>
+<rect class="bd" x="80" y="70" width="434" height="250" rx="10"/><text class="m" x="92" y="312">우리 시스템</text>
+<rect class="b" x="8" y="160" width="62" height="36" rx="6"/><text class="t" x="39" y="182.5" text-anchor="middle">사용자</text>
+<rect class="bk" x="88" y="160" width="112" height="36" rx="6"/><text class="tb" x="144" y="182.5" text-anchor="middle">결제 페이지 서버</text>
+<rect class="bk" x="290" y="160" width="116" height="36" rx="6"/><text class="tb" x="348" y="182.5" text-anchor="middle">오케스트레이터</text>
+<rect class="b" x="418" y="96" width="90" height="36" rx="6"/><text class="t" x="463" y="118.5" text-anchor="middle">코어 서비스</text>
+<rect class="bk" x="418" y="266" width="90" height="36" rx="6"/><text class="tb" x="463" y="288.5" text-anchor="middle">웹훅 서버</text>
+<rect class="b" x="580" y="266" width="96" height="36" rx="6"/><text class="t" x="628" y="288.5" text-anchor="middle">외부 파트너</text>
+<line class="a" x1="70" y1="178" x2="86" y2="178" marker-end="url(#tb-ah-a)"/>
+<line class="a" x1="200" y1="178" x2="288" y2="178" marker-end="url(#tb-ah-a)"/><text class="m" x="244" y="170" text-anchor="middle">read 60초</text>
+<path class="a" d="M348,160 L348,124 L416,124" marker-end="url(#tb-ah-a)"/><text class="m" x="340" y="144" text-anchor="end">① 앞 구간, 최대 20초</text>
+<path class="a" d="M348,196 L348,284 L416,284" marker-end="url(#tb-ah-a)"/><text class="m" x="340" y="252" text-anchor="end">② read 60초</text>
+<line class="a" x1="508" y1="284" x2="578" y2="284" marker-end="url(#tb-ah-a)"/><text class="m" x="520" y="276">조회, 확정</text><text class="m" x="520" y="300">회당 8초</text>
+<path class="fa" d="M176,160 L176,104 L416,104" marker-end="url(#tb-wh-a)"/><text class="wl" x="186" y="98">timeout이면 내부 승인 취소</text>
+<path class="fa" d="M126,160 L126,54 L628,54 L628,264" marker-end="url(#tb-wh-a)"/><text class="wl" x="136" y="48">timeout이면 외부에 거절 통지</text>
+<path class="fa" d="M490,264 L490,134" marker-end="url(#tb-wh-a)"/><text class="wl" x="482" y="190" text-anchor="end">실패하면</text><text class="wl" x="482" y="206" text-anchor="end">보상 취소</text>
+<rect class="pn" x="4" y="340" width="672" height="112" rx="8"/><text class="tb" x="16" y="362">실시간 동기 API 패턴</text>
+<text class="m" x="10" y="392">연동 요청</text><line class="a" x1="10" y1="400" x2="86" y2="400" marker-end="url(#tb-ah-a)"/>
+<rect class="bk" x="88" y="382" width="112" height="36" rx="6"/><text class="tb" x="144" y="404.5" text-anchor="middle">연동 서버</text>
+<line class="a" x1="200" y1="400" x2="288" y2="400" marker-end="url(#tb-ah-a)"/>
+<rect class="bk" x="290" y="382" width="116" height="36" rx="6"/><text class="tb" x="348" y="404.5" text-anchor="middle">오케스트레이터</text>
+<line class="a" x1="406" y1="400" x2="446" y2="400" marker-end="url(#tb-ah-a)"/>
+<rect class="b" x="448" y="382" width="90" height="36" rx="6"/><text class="t" x="493" y="404.5" text-anchor="middle">코어 서비스</text>
+<text class="m" x="552" y="396">웹훅 서버, 외부 파트너</text><text class="m" x="552" y="412">거치지 않음</text>
 </svg>
-<figcaption>실선은 정상 경로이고, 간선 위 read는 그 호출을 보내는 서버가 거는 timeout입니다. 주황 점선은 timeout이나 실패 뒤의 동작입니다. 숫자는 최종 결정의 재구성 값입니다. 연동 서버로 들어온 요청은 코어 서비스까지만 가고 웹훅 서버를 거치지 않습니다. 코어 서비스와 외부 파트너는 각각 두 서버에게서 요청을 받고, 두 서버는 서로의 동작을 모릅니다.</figcaption>
+<figcaption>요청이 들어오는 두 패턴. 결제 페이지 패턴은 결제 페이지 서버, 오케스트레이터, 웹훅 서버로 호출이 세 겹 중첩되고 외부 파트너까지 갑니다. 실시간 동기 API 패턴은 같은 오케스트레이터를 거쳐 코어 서비스까지만 갑니다. 실선은 정상 경로이고 간선 위 read는 그 호출을 보내는 서버가 거는 timeout, 주황 점선은 timeout이나 실패 뒤의 동작입니다. 숫자는 최종 결정의 재구성 값입니다.</figcaption>
 </figure>
 
 세 서버는 맡은 일과 실패했을 때 하는 일이 다릅니다.
