@@ -36,8 +36,8 @@ td:first-child{color:var(--muted);width:9em;white-space:nowrap;}
   <label>값 묶음 <select id="preset"></select></label>
 </div>
 <div class="row">
-  <label>바깥 read <input id="outerRead" type="number" min="1" max="200" step="1"></label>
-  <label>가운데 read <input id="middleRead" type="number" min="1" max="200" step="1"></label>
+  <label>연동 서버 read <input id="outerRead" type="number" min="1" max="200" step="1"></label>
+  <label>오케스트레이터 read <input id="middleRead" type="number" min="1" max="200" step="1"></label>
   <label>외부 호출 connect <input id="innerConnect" type="number" min="0" max="30" step="1"></label>
   <label>read <input id="innerRead" type="number" min="1" max="60" step="1"></label>
   <label>조회 최대 <input id="attempts" type="number" min="1" max="5" step="1"></label>
@@ -53,7 +53,7 @@ td:first-child{color:var(--muted);width:9em;white-space:nowrap;}
   <span><span class="sw" style="background:var(--work)"></span>작업</span>
   <span><span class="sw" style="background:var(--timeout)"></span>timeout 난 호출</span>
   <span><span class="sw" style="background:var(--comp)"></span>보상 취소</span>
-  <span><span class="sw" style="background:var(--orphan)"></span>바깥이 끊은 뒤에도 도는 작업</span>
+  <span><span class="sw" style="background:var(--orphan)"></span>연동 서버가 끊은 뒤에도 도는 작업</span>
 </div>
 <table id="readout"></table>
 <script>
@@ -68,7 +68,7 @@ const PRESETS = {
   incident: { label: "사건 당시 값 (20, 20, 조회 3회)", outerRead: 20, middleRead: 20, innerConnect: 4, innerRead: 10, attempts: 3 },
   first: { label: "1차 수정 (44, 44, 조회 3회)", outerRead: 44, middleRead: 44, innerConnect: 2, innerRead: 6, attempts: 3 },
   final: { label: "안 1 (60, 60, 조회 2회)", outerRead: 60, middleRead: 60, innerConnect: 2, innerRead: 6, attempts: 2 },
-  middleOnly: { label: "가운데 read만 줄인 안 (60, 15, 조회 2회)", outerRead: 60, middleRead: 15, innerConnect: 2, innerRead: 6, attempts: 2 },
+  middleOnly: { label: "오케스트레이터 read만 줄인 안 (60, 15, 조회 2회)", outerRead: 60, middleRead: 15, innerConnect: 2, innerRead: 6, attempts: 2 },
 };
 
 function baseCalls() {
@@ -87,7 +87,7 @@ const SCENARIOS = {
   compensate: { label: "안 1, 조회가 모두 timeout", preset: "final", front: 20, path: 1,
     calls: () => ({ ...baseCalls(), retrieve: [TIMEOUT, TIMEOUT] }) },
   twoFront: { label: "안 1, 앞 구간 2회 (19초 × 2)", preset: "final", front: 19, path: 2, calls: SLOW },
-  middleOnly: { label: "가운데 read만 줄임, 조회가 모두 timeout", preset: "middleOnly", front: 20, path: 1,
+  middleOnly: { label: "오케스트레이터 read만 줄임, 조회가 모두 timeout", preset: "middleOnly", front: 20, path: 1,
     calls: () => ({ ...baseCalls(), retrieve: [TIMEOUT, TIMEOUT] }) },
   incident: { label: "사건 당시 값, 사건에 가까운 경우", preset: "incident", front: 0.5, path: 1,
     calls: () => ({ retrieve: [TIMEOUT, TIMEOUT, OK(4)], confirm: { ok: true, sec: 0.5, applyAfter: 0.5 }, recheck: OK(1), decline: { retrieve: [TIMEOUT, OK(1)], postSec: 0.5 }, overrun: 2 }) },
@@ -106,7 +106,7 @@ function runInner(t, calls, w0, declineAt) {
     if (c.ok) { found = true; break; }
   }
   const out = { bars, events, sentAt: null, appliedAt: null, accepted: false, compAt: null };
-  const comp = (text) => { events.push({ at: wt, who: "안쪽", text }); wt += OP; out.compAt = wt; bars.push({ lane: 2, start: wt - OP, end: wt, kind: "comp", label: "" }); };
+  const comp = (text) => { events.push({ at: wt, who: "웹훅 서버", text }); wt += OP; out.compAt = wt; bars.push({ lane: 2, start: wt - OP, end: wt, kind: "comp", label: "" }); };
   if (!found) { comp(`조회 ${t.attempts}회가 모두 timeout, 보상 취소`); return { ...out, end: wt, result: "FAILED" }; }
   const cf = calls.confirm;
   out.sentAt = wt;
@@ -117,53 +117,53 @@ function runInner(t, calls, w0, declineAt) {
   bars.push({ lane: 2, start: wt, end: wt + dc, kind: cf.ok ? "work" : "timeout", label: "확정" });
   wt += dc;
   if (cf.ok) {
-    if (out.accepted) { events.push({ at: wt, who: "안쪽", text: "확정 성공" }); return { ...out, end: wt, result: "SUCCESS" }; }
+    if (out.accepted) { events.push({ at: wt, who: "웹훅 서버", text: "확정 성공" }); return { ...out, end: wt, result: "SUCCESS" }; }
     comp("확정 거부 (이미 거절됨), 보상 취소"); return { ...out, end: wt, result: "FAILED" };
   }
   const rc = calls.recheck;
   const dr = callDur(rc, t, calls.overrun);
   bars.push({ lane: 2, start: wt, end: wt + dr, kind: rc.ok ? "work" : "timeout", label: "재조회" });
   wt += dr;
-  if (!rc.ok) { events.push({ at: wt, who: "안쪽", text: "재조회 timeout, 보류" }); return { ...out, end: wt, result: "HOLD" }; }
-  if (out.accepted && ta <= wt) { events.push({ at: wt, who: "안쪽", text: "재조회에서 승인 확인" }); return { ...out, end: wt, result: "SUCCESS" }; }
+  if (!rc.ok) { events.push({ at: wt, who: "웹훅 서버", text: "재조회 timeout, 보류" }); return { ...out, end: wt, result: "HOLD" }; }
+  if (out.accepted && ta <= wt) { events.push({ at: wt, who: "웹훅 서버", text: "재조회에서 승인 확인" }); return { ...out, end: wt, result: "SUCCESS" }; }
   if (declineAt != null && declineAt <= wt) { comp("재조회에서 거절 확인, 보상 취소"); return { ...out, end: wt, result: "FAILED" }; }
-  events.push({ at: wt, who: "안쪽", text: "재조회에서 아직 처리 중, 보류" });
+  events.push({ at: wt, who: "웹훅 서버", text: "재조회에서 아직 처리 중, 보류" });
   return { ...out, end: wt, result: "HOLD" };
 }
 
 function simulate(t, front, path, calls) {
   const bars = [], events = [];
-  bars.push({ lane: 0, start: 0, end: t.outerRead, kind: "window", label: `바깥 read ${t.outerRead}초` });
+  bars.push({ lane: 0, start: 0, end: t.outerRead, kind: "window", label: `연동 서버 read ${t.outerRead}초` });
   const f = Math.min(front, FRONT_MAX);
   let now = 0;
   for (let i = 0; i < path; i++) { bars.push({ lane: 1, start: now, end: now + f, kind: "work", label: "앞 구간" }); now += f; }
   const w0 = now;
   const midDeadline = w0 + t.middleRead;
-  bars.push({ lane: 1, start: w0, end: midDeadline, kind: "window", label: `가운데 read ${t.middleRead}초` });
-  events.push({ at: w0, who: "가운데", text: "앞 구간 끝, 안쪽 호출 (가운데의 시계가 여기서 출발)" });
+  bars.push({ lane: 1, start: w0, end: midDeadline, kind: "window", label: `오케스트레이터 read ${t.middleRead}초` });
+  events.push({ at: w0, who: "오케스트레이터", text: "앞 구간 끝, 웹훅 서버 호출 (오케스트레이터의 시계가 여기서 출발)" });
 
   let inner = runInner(t, calls, w0, null);
   const midAt = Math.min(inner.end, midDeadline);
   const midResult = inner.end <= midDeadline ? inner.result : "UNKNOWN";
   const outerCut = midAt > t.outerRead;
   let firstCut = "없음";
-  if (outerCut) firstCut = "바깥";
-  else if (inner.end > midDeadline) firstCut = "가운데";
+  if (outerCut) firstCut = "연동 서버";
+  else if (inner.end > midDeadline) firstCut = "오케스트레이터";
 
   let user, internalCancelAt = null, declineAt = null;
   const tail = [];
   if (!outerCut) {
     user = midResult === "SUCCESS" ? "성공" : midResult === "FAILED" ? "실패" : "성공 + 미확인";
-    if (midResult === "UNKNOWN") events.push({ at: midDeadline, who: "가운데", text: "안쪽 read timeout, 성공 + 미확인으로 응답" });
-    events.push({ at: midAt, who: "바깥", text: `응답 받음: ${user}` });
+    if (midResult === "UNKNOWN") events.push({ at: midDeadline, who: "오케스트레이터", text: "웹훅 서버 호출 read timeout, 성공 + 미확인으로 응답" });
+    events.push({ at: midAt, who: "연동 서버", text: `응답 받음: ${user}` });
   } else {
-    user = "실패 (바깥 timeout)";
-    events.push({ at: t.outerRead, who: "바깥", text: "read timeout" });
+    user = "실패 (연동 서버 timeout)";
+    events.push({ at: t.outerRead, who: "연동 서버", text: "read timeout" });
     internalCancelAt = t.outerRead + OP;
-    events.push({ at: internalCancelAt, who: "바깥", text: "내부 승인 취소" });
+    events.push({ at: internalCancelAt, who: "연동 서버", text: "내부 승인 취소" });
     tail.push({ lane: 0, start: t.outerRead, end: internalCancelAt, kind: "orphan", label: "" });
     let dt = internalCancelAt + OP;
-    events.push({ at: dt, who: "바깥", text: "외부 파트너에 거절 통지 시작" });
+    events.push({ at: dt, who: "연동 서버", text: "외부 파트너에 거절 통지 시작" });
     let found = false;
     for (let i = 0; i < t.attempts; i++) {
       const c = calls.decline.retrieve[i] ?? TIMEOUT;
@@ -233,9 +233,9 @@ if (typeof document !== "undefined") {
     $("frontVal").textContent = front;
     const r = simulate(t, front, path, calls), b = budget(t, path);
     $("budget").innerHTML =
-      `<b>규칙 1</b> 앞 구간 최대 ${FRONT_MAX}초 × ${path} + 연결 ${LINK} + 안쪽 확정 최악 ${b.innerWorst} ((조회 ${t.attempts} + 2) × ${b.per}) + 여유 ${MARGIN} = <b>${b.need}초</b> &lt; 바깥 ${t.outerRead}초 → ` +
+      `<b>규칙 1</b> 앞 구간 최대 ${FRONT_MAX}초 × ${path} + 연결 ${LINK} + 웹훅 서버 확정 최악 ${b.innerWorst} ((조회 ${t.attempts} + 2) × ${b.per}) + 여유 ${MARGIN} = <b>${b.need}초</b> &lt; 연동 서버 ${t.outerRead}초 → ` +
       `<span class="${b.rule1 ? "pass" : "fail"}">${b.rule1 ? "지킴" : "어김"}</span>. 감당하는 앞 구간 ${b.covers > 0 ? b.covers + "초" : "없음"}<br>` +
-      `<b>규칙 2</b> 가운데 read ${t.middleRead}초 ≥ 바깥 read ${t.outerRead}초 → <span class="${b.rule2 ? "pass" : "fail"}">${b.rule2 ? "지킴" : "어김"}</span><br>` +
+      `<b>규칙 2</b> 오케스트레이터 read ${t.middleRead}초 ≥ 연동 서버 read ${t.outerRead}초 → <span class="${b.rule2 ? "pass" : "fail"}">${b.rule2 ? "지킴" : "어김"}</span><br>` +
       `예산식은 연결 ${LINK}초와 여유 ${MARGIN}초를 안전분으로 넣습니다. 아래 계산은 연결을 0초로 보고, 내부 처리는 각 ${OP}초로 봅니다.`;
     drawChart(r, t);
     $("readout").innerHTML = [
@@ -246,7 +246,7 @@ if (typeof document !== "undefined") {
   }
 
   function drawChart(r, t) {
-    const W = 760, L = 78, R = 70, top = 26, laneH = 46, lanes = ["바깥", "가운데", "안쪽", "거절 통지"];
+    const W = 760, L = 104, R = 70, top = 26, laneH = 46, lanes = ["연동 서버", "오케스트레이터", "웹훅 서버", "거절 통지"];
     const H = top + lanes.length * laneH + 22;
     const max = Math.ceil(r.end / 10) * 10 || 10;
     const x = (s) => L + (s / max) * (W - L - R);
@@ -263,8 +263,8 @@ if (typeof document !== "undefined") {
     }
     const vline = (at, label, color, right) => `<line x1="${x(at)}" y1="${top - 8}" x2="${x(at)}" y2="${H - 18}" stroke="${color}" stroke-width="1.6" stroke-dasharray="4 3"/><text x="${x(at) + (right ? 3 : -3)}" y="${top - 12}" text-anchor="${right ? "start" : "end"}" style="fill:${color}">${label}</text>`;
     const outerRight = t.outerRead > r.midDeadline;
-    s += vline(t.outerRead, "바깥 기한", "var(--bad)", outerRight);
-    s += vline(r.midDeadline, "가운데 기한", "var(--accent)", !outerRight);
+    s += vline(t.outerRead, "연동 서버 기한", "var(--bad)", outerRight);
+    s += vline(r.midDeadline, "오케스트레이터 기한", "var(--accent)", !outerRight);
     const svg = document.getElementById("chart");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.innerHTML = s;
