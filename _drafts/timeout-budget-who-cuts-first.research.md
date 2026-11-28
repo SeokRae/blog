@@ -8,7 +8,7 @@
 
 ## 일반 패턴 (본문 재료)
 
-> 발행본 이름 대응 (2026-11-28 사용자 결정): 바깥 = 연동 서버, 가운데 = 오케스트레이터, 안쪽 = 웹훅 서버. 이 노트의 근거와 검증 기록은 옛 이름 그대로 둔다.
+> 발행본 이름 대응 (2026-11-28 사용자 결정): 바깥 = 결제 페이지 서버(국내 PG의 결제창), 가운데 = 오케스트레이터, 안쪽 = 웹훅 서버, 앞 구간의 호출 대상 = 코어 서비스. 연동 서버로 들어오는 요청은 오케스트레이터를 거쳐 코어 서비스까지만 가고 웹훅 서버를 거치지 않는다(사용자 진술). 이 노트의 근거와 검증 기록은 옛 이름 그대로 둔다.
 
 사내 서비스 이름 대신 아래 네 이름만 쓰기를 제안한다. 라벨을 더 늘리지 않는다.
 
@@ -310,6 +310,11 @@
   - 서지/출처: 작성자의 비공개 업무 노트의 인시던트 요약 "경과" 절, 조회 지연 분석 step(당시 설정 표: 재시도 간격 없음, 조회 2회 timeout 뒤 3회차 성공), 재발 방지 step(바깥 timeout 유지, 가운데 read를 몇 초 짧게 분리하는 제안, 조회 1회 제안, 사건 당일), 1차 수정 작업 일지(조회 1회 변경을 사용자 결정으로 되돌림, 가운데 read 처음 계획 개정), 배포 목록(조회 1회 변경을 되돌린 항목)
   - 확인 방법: 원본 대조
   - 본문 대비 정합성: 정확. 112행 "처음 방향은 조회를 1회로 줄였고"는 실제로 1회로 줄인 변경이 있었고 1차 수정에서 되돌렸다는 기록과 맞다.
+
+- **V-20. PCI SSC 용어집의 Payment Page 정의 (도입부, 각주 [^pci])** | 확정
+  - 서지/출처: PCI Security Standards Council, Glossary, "Payment Page": "A web-based user interface containing one or more form elements intended to capture account data from a consumer" "or submit captured account data, for purposes of processing and authorizing payment transactions." 렌더링 형태에 "A document or component displayed in an inline frame within a non-payment page"를 포함한다. <https://www.pcisecuritystandards.org/glossary/>
+  - 확인 방법: 공개 페이지 원문 대조 (2026-11-28, 리드). 용어집 페이지는 PCI DSS 버전을 따로 밝히지 않는다. "Hosted Payment Page" 항목은 용어집에 없다.
+  - 본문 대비 정합성: 국내 PG의 결제창(팝업과 iframe)이 이 정의에 해당한다는 대응은 작성자 판단이다. 본문은 "해당합니다"로 쓴다.
 
 ## 응집 점검 기록
 - 예고 사슬: 이름 {늦게 출발하는 시계 | 누가 먼저 끊는가 | 상수로 버티는 동안} → 도입부 예고(L29)와 소제목 전부 일치. 「무엇을 배웠나」는 결론 절이라 사슬 밖(작성자 노트와 같은 판단)

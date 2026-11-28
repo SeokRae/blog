@@ -36,7 +36,7 @@ td:first-child{color:var(--muted);width:9em;white-space:nowrap;}
   <label>값 묶음 <select id="preset"></select></label>
 </div>
 <div class="row">
-  <label>연동 서버 read <input id="outerRead" type="number" min="1" max="200" step="1"></label>
+  <label>결제 페이지 서버 read <input id="outerRead" type="number" min="1" max="200" step="1"></label>
   <label>오케스트레이터 read <input id="middleRead" type="number" min="1" max="200" step="1"></label>
   <label>외부 호출 connect <input id="innerConnect" type="number" min="0" max="30" step="1"></label>
   <label>read <input id="innerRead" type="number" min="1" max="60" step="1"></label>
@@ -53,7 +53,7 @@ td:first-child{color:var(--muted);width:9em;white-space:nowrap;}
   <span><span class="sw" style="background:var(--work)"></span>작업</span>
   <span><span class="sw" style="background:var(--timeout)"></span>timeout 난 호출</span>
   <span><span class="sw" style="background:var(--comp)"></span>보상 취소</span>
-  <span><span class="sw" style="background:var(--orphan)"></span>연동 서버가 끊은 뒤에도 도는 작업</span>
+  <span><span class="sw" style="background:var(--orphan)"></span>결제 페이지 서버가 끊은 뒤에도 도는 작업</span>
 </div>
 <table id="readout"></table>
 <script>
@@ -133,7 +133,7 @@ function runInner(t, calls, w0, declineAt) {
 
 function simulate(t, front, path, calls) {
   const bars = [], events = [];
-  bars.push({ lane: 0, start: 0, end: t.outerRead, kind: "window", label: `연동 서버 read ${t.outerRead}초` });
+  bars.push({ lane: 0, start: 0, end: t.outerRead, kind: "window", label: `결제 페이지 서버 read ${t.outerRead}초` });
   const f = Math.min(front, FRONT_MAX);
   let now = 0;
   for (let i = 0; i < path; i++) { bars.push({ lane: 1, start: now, end: now + f, kind: "work", label: "앞 구간" }); now += f; }
@@ -147,7 +147,7 @@ function simulate(t, front, path, calls) {
   const midResult = inner.end <= midDeadline ? inner.result : "UNKNOWN";
   const outerCut = midAt > t.outerRead;
   let firstCut = "없음";
-  if (outerCut) firstCut = "연동 서버";
+  if (outerCut) firstCut = "결제 페이지 서버";
   else if (inner.end > midDeadline) firstCut = "오케스트레이터";
 
   let user, internalCancelAt = null, declineAt = null;
@@ -155,15 +155,15 @@ function simulate(t, front, path, calls) {
   if (!outerCut) {
     user = midResult === "SUCCESS" ? "성공" : midResult === "FAILED" ? "실패" : "성공 + 미확인";
     if (midResult === "UNKNOWN") events.push({ at: midDeadline, who: "오케스트레이터", text: "웹훅 서버 호출 read timeout, 성공 + 미확인으로 응답" });
-    events.push({ at: midAt, who: "연동 서버", text: `응답 받음: ${user}` });
+    events.push({ at: midAt, who: "결제 페이지 서버", text: `응답 받음: ${user}` });
   } else {
-    user = "실패 (연동 서버 timeout)";
-    events.push({ at: t.outerRead, who: "연동 서버", text: "read timeout" });
+    user = "실패 (결제 페이지 서버 timeout)";
+    events.push({ at: t.outerRead, who: "결제 페이지 서버", text: "read timeout" });
     internalCancelAt = t.outerRead + OP;
-    events.push({ at: internalCancelAt, who: "연동 서버", text: "내부 승인 취소" });
+    events.push({ at: internalCancelAt, who: "결제 페이지 서버", text: "내부 승인 취소" });
     tail.push({ lane: 0, start: t.outerRead, end: internalCancelAt, kind: "orphan", label: "" });
     let dt = internalCancelAt + OP;
-    events.push({ at: dt, who: "연동 서버", text: "외부 파트너에 거절 통지 시작" });
+    events.push({ at: dt, who: "결제 페이지 서버", text: "외부 파트너에 거절 통지 시작" });
     let found = false;
     for (let i = 0; i < t.attempts; i++) {
       const c = calls.decline.retrieve[i] ?? TIMEOUT;
@@ -233,9 +233,9 @@ if (typeof document !== "undefined") {
     $("frontVal").textContent = front;
     const r = simulate(t, front, path, calls), b = budget(t, path);
     $("budget").innerHTML =
-      `<b>규칙 1</b> 앞 구간 최대 ${FRONT_MAX}초 × ${path} + 연결 ${LINK} + 웹훅 서버 확정 최악 ${b.innerWorst} ((조회 ${t.attempts} + 2) × ${b.per}) + 여유 ${MARGIN} = <b>${b.need}초</b> &lt; 연동 서버 ${t.outerRead}초 → ` +
+      `<b>규칙 1</b> 앞 구간 최대 ${FRONT_MAX}초 × ${path} + 연결 ${LINK} + 웹훅 서버 확정 최악 ${b.innerWorst} ((조회 ${t.attempts} + 2) × ${b.per}) + 여유 ${MARGIN} = <b>${b.need}초</b> &lt; 결제 페이지 서버 ${t.outerRead}초 → ` +
       `<span class="${b.rule1 ? "pass" : "fail"}">${b.rule1 ? "지킴" : "어김"}</span>. 감당하는 앞 구간 ${b.covers > 0 ? b.covers + "초" : "없음"}<br>` +
-      `<b>규칙 2</b> 오케스트레이터 read ${t.middleRead}초 ≥ 연동 서버 read ${t.outerRead}초 → <span class="${b.rule2 ? "pass" : "fail"}">${b.rule2 ? "지킴" : "어김"}</span><br>` +
+      `<b>규칙 2</b> 오케스트레이터 read ${t.middleRead}초 ≥ 결제 페이지 서버 read ${t.outerRead}초 → <span class="${b.rule2 ? "pass" : "fail"}">${b.rule2 ? "지킴" : "어김"}</span><br>` +
       `예산식은 연결 ${LINK}초와 여유 ${MARGIN}초를 안전분으로 넣습니다. 아래 계산은 연결을 0초로 보고, 내부 처리는 각 ${OP}초로 봅니다.`;
     drawChart(r, t);
     $("readout").innerHTML = [
@@ -246,7 +246,7 @@ if (typeof document !== "undefined") {
   }
 
   function drawChart(r, t) {
-    const W = 760, L = 104, R = 70, top = 26, laneH = 46, lanes = ["연동 서버", "오케스트레이터", "웹훅 서버", "거절 통지"];
+    const W = 760, L = 104, R = 70, top = 26, laneH = 46, lanes = ["결제 페이지 서버", "오케스트레이터", "웹훅 서버", "거절 통지"];
     const H = top + lanes.length * laneH + 22;
     const max = Math.ceil(r.end / 10) * 10 || 10;
     const x = (s) => L + (s / max) * (W - L - R);
@@ -263,7 +263,7 @@ if (typeof document !== "undefined") {
     }
     const vline = (at, label, color, right) => `<line x1="${x(at)}" y1="${top - 8}" x2="${x(at)}" y2="${H - 18}" stroke="${color}" stroke-width="1.6" stroke-dasharray="4 3"/><text x="${x(at) + (right ? 3 : -3)}" y="${top - 12}" text-anchor="${right ? "start" : "end"}" style="fill:${color}">${label}</text>`;
     const outerRight = t.outerRead > r.midDeadline;
-    s += vline(t.outerRead, "연동 서버 기한", "var(--bad)", outerRight);
+    s += vline(t.outerRead, "결제 페이지 서버 기한", "var(--bad)", outerRight);
     s += vline(r.midDeadline, "오케스트레이터 기한", "var(--accent)", !outerRight);
     const svg = document.getElementById("chart");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
