@@ -12,7 +12,7 @@ tags: [타임아웃, 결제, 아키텍처, 회고]
 
 - **사용자**는 가맹점 화면에서 결제를 시작하고, 결제 페이지에서 결제 정보를 입력합니다.
 - **결제창 게이트웨이**는 가맹점의 결제 요청을 받아 결제 페이지를 띄우는 서버입니다. 결제 인증은 결제 페이지에 맡기고, 인증 결과는 브라우저를 거친 콜백으로 비동기로 받습니다. 인증이 성공하면 오케스트레이터에 승인을 동기로 요청하고, 이 요청부터 timeout 사슬이 시작됩니다. 호출 사슬의 가장 바깥에서 응답을 기다리다 timeout이 나면, 내부 승인을 취소하고 외부 파트너에 거절을 통지합니다.
-- **결제 페이지**는 사용자가 결제 정보를 입력하고 인증하는 화면입니다. PCI DSS 용어집의 Payment Page이고, 국내 PG가 결제창이라고 부르는 화면입니다.[^pci]
+- **결제 페이지**는 사용자가 결제 정보를 입력하고 인증하는 우리 시스템 안의 화면입니다. PCI DSS 용어집의 Payment Page이고, 국내 PG가 결제창이라고 부르는 화면입니다.[^pci]
 - **오케스트레이터**는 내부 승인과 웹훅 서버 호출을 순서대로 엮는 서버입니다. 먼저 내부 승인을 끝내는데, 이 구간을 앞 구간이라고 부르겠습니다. 앞 구간이 끝나면 웹훅 서버에 승인 확정을 요청합니다. 웹훅 서버의 응답을 기다리다 timeout이 나면, 결과를 모른다는 표지와 함께 성공을 돌려줍니다(성공 + 미확인).
 - **내부 승인**은 오케스트레이터가 앞 구간에서 받는 우리 시스템 쪽 승인입니다. 결제창 게이트웨이의 취소와 웹훅 서버의 보상 취소가 모두 이 승인을 취소합니다.
 - **웹훅 서버**는 외부 파트너로 나가는 호출과 통보를 맡는 가장 안쪽 서버입니다. 외부 파트너 API로 거래를 조회하고 승인을 확정합니다. 조회가 timeout이면 바로 다시 조회합니다. 확정이 실패하면 스스로 내부 승인을 취소하는데, 이 취소를 보상 취소라고 부르겠습니다.
@@ -52,9 +52,9 @@ tags: [타임아웃, 결제, 아키텍처, 회고]
 .tb-fig .rs{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:2 3;fill:none;}
 .tb-fig figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;}
 </style>
-<svg viewBox="0 0 680 348" role="img" aria-label="우리 시스템 안에 결제창 게이트웨이, 오케스트레이터, 웹훅 서버가 있고 결제 페이지와 외부 파트너는 밖에 있습니다. 결제창 게이트웨이는 결제 페이지를 띄우고, 인증 결과는 브라우저를 거친 콜백으로 비동기로 돌아옵니다. 그 뒤 결제창 게이트웨이가 read 60초로 오케스트레이터에 승인을 요청합니다. 오케스트레이터는 ① 내부 승인(앞 구간, 최대 20초)을 끝낸 뒤 ② read 60초로 웹훅 서버를 부르고, 웹훅 서버는 외부 파트너에 조회와 확정을 보냅니다. 결제창 게이트웨이가 timeout이면 내부 승인을 취소하고 외부 파트너에 거절을 통지하고, 웹훅 서버가 실패하면 내부 승인을 보상 취소합니다.">
+<svg viewBox="0 0 680 370" role="img" aria-label="우리 시스템 안에 결제창 게이트웨이, 결제 페이지, 오케스트레이터, 웹훅 서버가 있고 외부 파트너는 밖에 있습니다. 결제창 게이트웨이는 결제 페이지를 띄우고, 인증 결과는 브라우저를 거친 콜백으로 비동기로 돌아옵니다. 그 뒤 결제창 게이트웨이가 read 60초로 오케스트레이터에 승인을 요청합니다. 오케스트레이터는 ① 내부 승인(앞 구간, 최대 20초)을 끝낸 뒤 ② read 60초로 웹훅 서버를 부르고, 웹훅 서버는 외부 파트너에 조회와 확정을 보냅니다. 결제창 게이트웨이가 timeout이면 내부 승인을 취소하고 외부 파트너에 거절을 통지하고, 웹훅 서버가 실패하면 내부 승인을 보상 취소합니다.">
 <defs><marker id="tb-ah-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-wh-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker><marker id="tb-rh-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="rh"/></marker></defs>
-<rect class="bd" x="80" y="34" width="460" height="238" rx="10"/><text class="m" x="528" y="52" text-anchor="end">우리 시스템</text>
+<rect class="bd" x="80" y="34" width="460" height="326" rx="10"/><text class="m" x="528" y="52" text-anchor="end">우리 시스템</text>
 <rect class="b" x="8" y="128" width="62" height="36" rx="6"/><text class="t" x="39" y="150.5" text-anchor="middle">사용자</text>
 <rect class="bk" x="88" y="128" width="128" height="36" rx="6"/><text class="tb" x="152" y="150.5" text-anchor="middle">결제창 게이트웨이</text>
 <rect class="b" x="88" y="304" width="128" height="36" rx="6"/><text class="t" x="152" y="326.5" text-anchor="middle">결제 페이지</text>
