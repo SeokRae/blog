@@ -35,27 +35,37 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 바깥은 �
 .tb-fig .dw{stroke:var(--warn);stroke-width:1.6;stroke-dasharray:4 3;}
 .tb-fig .da{stroke:var(--accent);stroke-width:1.6;stroke-dasharray:4 3;}
 .tb-fig .at{fill:var(--accent);font-size:11.5px;font-weight:600;}
+.tb-fig .bd{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:6 4;}
+.tb-fig .fa{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:5 4;fill:none;}
+.tb-fig .wh{fill:var(--warn);}
+.tb-fig .wl{fill:var(--warn);font-size:11.5px;}
+.tb-fig .hl{stroke:var(--accent);stroke-width:2.6;fill:none;}
+.tb-fig .ra{stroke:var(--accent);stroke-width:1.6;fill:none;}
+.tb-fig .rh{fill:var(--accent);}
+.tb-fig .cut{stroke:var(--warn);stroke-width:2.4;}
+.tb-fig .pn{fill:none;stroke:var(--border);stroke-width:1;}
+.tb-fig .sep{stroke:var(--border);stroke-width:1;}
 .tb-fig figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;}
 </style>
-<svg viewBox="0 0 680 205" role="img" aria-label="사용자가 바깥을, 바깥이 가운데를 부릅니다. 가운데는 먼저 앞 구간(내부 승인)을 끝내고 그다음 안쪽을 부르며, 안쪽은 외부 파트너 API를 부릅니다.">
-<defs><marker id="tb-ah-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
-<rect class="b" x="10" y="62" width="70" height="40" rx="6"/><text class="t" x="45" y="87" text-anchor="middle">사용자</text>
-<rect class="bk" x="115" y="62" width="110" height="40" rx="6"/><text class="tb" x="170" y="87" text-anchor="middle">바깥</text>
-<rect class="bk" x="265" y="62" width="110" height="40" rx="6"/><text class="tb" x="320" y="87" text-anchor="middle">가운데</text>
-<rect class="b" x="430" y="10" width="235" height="40" rx="6"/><text class="t" x="547" y="35" text-anchor="middle">앞 구간: 내부 승인</text>
-<rect class="bk" x="430" y="118" width="100" height="40" rx="6"/><text class="tb" x="480" y="143" text-anchor="middle">안쪽</text>
-<rect class="b" x="565" y="118" width="100" height="40" rx="6"/><text class="t" x="615" y="143" text-anchor="middle">외부 파트너</text>
-<line class="a" x1="80" y1="82" x2="113" y2="82" marker-end="url(#tb-ah-a)"/>
-<line class="a" x1="225" y1="82" x2="263" y2="82" marker-end="url(#tb-ah-a)"/>
-<path class="a" d="M375,74 L400,74 L400,30 L428,30" marker-end="url(#tb-ah-a)"/>
-<path class="a" d="M375,90 L400,90 L400,138 L428,138" marker-end="url(#tb-ah-a)"/>
-<line class="a" x1="530" y1="138" x2="563" y2="138" marker-end="url(#tb-ah-a)"/>
-<text class="m" x="406" y="24">①</text><text class="m" x="406" y="132">②</text>
-<text class="m" x="170" y="122" text-anchor="middle">timeout이면</text><text class="m" x="170" y="138" text-anchor="middle">내부 승인 취소,</text><text class="m" x="170" y="154" text-anchor="middle">외부에 거절 통지</text>
-<text class="m" x="320" y="122" text-anchor="middle">앞 구간을 끝낸 뒤</text><text class="m" x="320" y="138" text-anchor="middle">안쪽을 부름</text>
-<text class="m" x="480" y="178" text-anchor="middle">조회 timeout이면 다시 조회,</text><text class="m" x="480" y="194" text-anchor="middle">확정이 실패하면 보상 취소</text>
+<svg viewBox="0 0 680 318" role="img" aria-label="사용자, 바깥, 가운데, 안쪽, 내부 승인이 우리 시스템 경계 안에 있고 외부 파트너는 경계 밖에 있습니다. 바깥은 바깥 read 60초로 가운데를 부르고, 가운데는 먼저 내부 승인(앞 구간, 최대 20초)을 끝낸 뒤 가운데 read 60초로 안쪽을 부르며, 안쪽은 외부 파트너에 조회와 확정을 보냅니다. 바깥이 timeout이면 내부 승인을 취소하고 외부 파트너에 거절을 통지하고, 안쪽이 실패하면 내부 승인을 보상 취소합니다. 그래서 내부 승인과 외부 파트너는 각각 두 서버에게서 요청을 받습니다.">
+<defs><marker id="tb-ah-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-ah-w" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker></defs>
+<rect class="bd" x="96" y="12" width="404" height="296" rx="10"/><text class="m" x="108" y="30">우리 시스템</text>
+<rect class="b" x="10" y="140" width="70" height="40" rx="6"/><text class="t" x="45" y="165" text-anchor="middle">사용자</text>
+<rect class="bk" x="105" y="140" width="90" height="40" rx="6"/><text class="tb" x="150" y="165" text-anchor="middle">바깥</text>
+<rect class="bk" x="290" y="140" width="90" height="40" rx="6"/><text class="tb" x="335" y="165" text-anchor="middle">가운데</text>
+<rect class="b" x="385" y="46" width="100" height="40" rx="6"/><text class="t" x="435" y="71" text-anchor="middle">내부 승인</text>
+<rect class="bk" x="385" y="234" width="100" height="40" rx="6"/><text class="tb" x="435" y="259" text-anchor="middle">안쪽</text>
+<rect class="b" x="560" y="234" width="110" height="40" rx="6"/><text class="t" x="615" y="259" text-anchor="middle">외부 파트너</text>
+<line class="a" x1="80" y1="160" x2="103" y2="160" marker-end="url(#tb-ah-a)"/>
+<line class="a" x1="195" y1="160" x2="288" y2="160" marker-end="url(#tb-ah-a)"/><text class="m" x="242" y="152" text-anchor="middle">바깥 read 60초</text>
+<path class="a" d="M335,140 L335,76 L383,76" marker-end="url(#tb-ah-a)"/><text class="m" x="327" y="112" text-anchor="end">① 앞 구간, 최대 20초</text>
+<path class="a" d="M335,180 L335,254 L383,254" marker-end="url(#tb-ah-a)"/><text class="m" x="327" y="222" text-anchor="end">② 가운데 read 60초</text>
+<line class="a" x1="485" y1="254" x2="558" y2="254" marker-end="url(#tb-ah-a)"/><text class="m" x="530" y="246" text-anchor="middle">조회, 확정</text><text class="m" x="530" y="270" text-anchor="middle">회당 8초</text>
+<path class="fa" d="M150,140 L150,56 L383,56" marker-end="url(#tb-ah-w)"/><text class="wl" x="160" y="48">timeout이면 내부 승인 취소</text>
+<path class="fa" d="M150,180 L150,296 L615,296 L615,276" marker-end="url(#tb-ah-w)"/><text class="wl" x="160" y="290">timeout이면 외부에 거절 통지</text>
+<path class="fa" d="M455,232 L455,88" marker-end="url(#tb-ah-w)"/><text class="wl" x="447" y="156" text-anchor="end">실패하면</text><text class="wl" x="447" y="172" text-anchor="end">보상 취소</text>
 </svg>
-<figcaption>서버 셋과 외부 파트너. 가운데는 앞 구간을 끝낸 뒤에 안쪽을 부릅니다. 서버 아래 글은 timeout이나 실패 때 하는 일입니다.</figcaption>
+<figcaption>실선은 정상 경로와 그 호출에 걸린 timeout, 주황 점선은 timeout이나 실패 뒤의 동작입니다. 숫자는 최종 결정의 재구성 값입니다. 내부 승인과 외부 파트너는 각각 두 서버에게서 요청을 받고, 두 서버는 서로의 동작을 모릅니다.</figcaption>
 </figure>
 
 세 서버는 맡은 일과 실패했을 때 하는 일이 다릅니다.
@@ -83,18 +93,27 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 바깥은 �
 다음 날 코드 리뷰에서 1차 수정의 누락이 드러났습니다. 1차 수정은 바깥 read를 안쪽 확정 최악에 맞췄습니다. 그런데 바깥이 기다리는 시간은 안쪽의 시간만이 아니었습니다. 가운데의 처리 시간은 앞 구간 시간에 안쪽 대기 시간을 더한 값입니다. 그래서 앞 구간이 4초(바깥 read 44초 − 안쪽 확정 최악 40초)만 넘어도, 확정 경로에서 바깥이 먼저 끊고 사건과 같은 상태(내부 취소, 외부 승인)를 남길 수 있었습니다. 1차 수정의 값은 운영에 반영되기 전에 최종 결정의 값으로 대체됐습니다.
 
 <figure class="tb-fig">
-<svg viewBox="0 0 680 200" role="img" aria-label="바깥 read 44초는 0초에 출발해 44초에 끝납니다. 가운데 read 44초는 앞 구간 5초 뒤에 출발해 49초에 끝납니다. 안쪽 확정 최악 40초는 45초에 끝나서, 바깥이 44초에 먼저 끊습니다.">
-<line class="gl" x1="100" y1="34" x2="100" y2="168"/><text class="m" x="100" y="188" text-anchor="middle">0초</text><line class="gl" x1="200" y1="34" x2="200" y2="168"/><text class="m" x="200" y="188" text-anchor="middle">10초</text><line class="gl" x1="300" y1="34" x2="300" y2="168"/><text class="m" x="300" y="188" text-anchor="middle">20초</text><line class="gl" x1="400" y1="34" x2="400" y2="168"/><text class="m" x="400" y="188" text-anchor="middle">30초</text><line class="gl" x1="500" y1="34" x2="500" y2="168"/><text class="m" x="500" y="188" text-anchor="middle">40초</text><line class="gl" x1="600" y1="34" x2="600" y2="168"/><text class="m" x="600" y="188" text-anchor="middle">50초</text>
-<text class="tb" x="10" y="60">바깥</text><text class="tb" x="10" y="105">가운데</text><text class="tb" x="10" y="150">안쪽</text>
-<rect class="win" x="100" y="44" width="440" height="22" rx="3"/><text class="t" x="106" y="60">바깥 read 44초</text>
-<rect class="work" x="100" y="89" width="50" height="22" rx="3"/><text class="t" x="105" y="105">앞 구간</text>
-<rect class="win" x="150" y="89" width="440" height="22" rx="3"/><text class="t" x="156" y="105">가운데 read 44초</text>
-<rect class="work" x="150" y="134" width="400" height="22" rx="3"/><text class="t" x="156" y="150">안쪽 확정 최악 40초</text>
-<rect class="over" x="540" y="134" width="10" height="22"/>
-<line class="dw" x1="540" y1="30" x2="540" y2="170"/><text class="wt" x="536" y="24" text-anchor="end">바깥 기한 44초</text>
-<line class="da" x1="590" y1="30" x2="590" y2="170"/><text class="at" x="594" y="24">가운데 기한 49초</text>
+<svg viewBox="0 0 680 310" role="img" aria-label="위: 바깥 read는 바깥이 가운데를 부른 0초에 출발하고, 가운데 read는 가운데가 앞 구간 5초를 끝내고 안쪽을 부른 5초에 출발합니다. 아래: 같은 44초라도 바깥 read는 44초에, 가운데 read는 49초에 끝납니다. 안쪽 확정 최악 40초는 45초에 끝나서 바깥이 44초에 먼저 끊습니다.">
+<defs><marker id="tb-ah-b" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-wh-b" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker><marker id="tb-rh-b" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="rh"/></marker></defs>
+<rect class="bk" x="100" y="46" width="84" height="32" rx="6"/><text class="tb" x="142" y="66.5" text-anchor="middle">바깥</text>
+<rect class="bk" x="250" y="46" width="84" height="32" rx="6"/><text class="tb" x="292" y="66.5" text-anchor="middle">가운데</text>
+<rect class="b" x="420" y="10" width="100" height="30" rx="6"/><text class="t" x="470" y="29.5" text-anchor="middle">내부 승인</text>
+<rect class="bk" x="420" y="84" width="100" height="30" rx="6"/><text class="tb" x="470" y="103.5" text-anchor="middle">안쪽</text>
+<line class="hl" x1="184" y1="62" x2="247" y2="62" marker-end="url(#tb-rh-b)"/><text class="m" x="216" y="50" text-anchor="middle">바깥 read</text><text class="at" x="216" y="96" text-anchor="middle">0초에 출발</text>
+<path class="a" d="M334,55 L372,55 L372,25 L418,25" marker-end="url(#tb-ah-b)"/><text class="m" x="530" y="29">① 앞 구간 5초</text>
+<path class="hl" d="M334,69 L372,69 L372,99 L417,99" marker-end="url(#tb-rh-b)"/><text class="m" x="530" y="95">② 가운데 read</text><text class="at" x="530" y="111">5초에 출발</text>
+<line class="sep" x1="10" y1="126" x2="670" y2="126"/>
+<line class="gl" x1="100" y1="144" x2="100" y2="278"/><text class="m" x="100" y="298" text-anchor="middle">0초</text><line class="gl" x1="200" y1="144" x2="200" y2="278"/><text class="m" x="200" y="298" text-anchor="middle">10초</text><line class="gl" x1="300" y1="144" x2="300" y2="278"/><text class="m" x="300" y="298" text-anchor="middle">20초</text><line class="gl" x1="400" y1="144" x2="400" y2="278"/><text class="m" x="400" y="298" text-anchor="middle">30초</text><line class="gl" x1="500" y1="144" x2="500" y2="278"/><text class="m" x="500" y="298" text-anchor="middle">40초</text><line class="gl" x1="600" y1="144" x2="600" y2="278"/><text class="m" x="600" y="298" text-anchor="middle">50초</text>
+<text class="tb" x="10" y="170">바깥</text><text class="tb" x="10" y="215">가운데</text><text class="tb" x="10" y="260">안쪽</text>
+<rect class="win" x="100" y="154" width="440" height="22" rx="3"/><text class="t" x="106" y="170">바깥 read 44초</text>
+<rect class="work" x="100" y="199" width="50" height="22" rx="3"/><text class="t" x="105" y="215">앞 구간</text>
+<rect class="win" x="150" y="199" width="440" height="22" rx="3"/><text class="t" x="156" y="215">가운데 read 44초</text>
+<rect class="work" x="150" y="244" width="400" height="22" rx="3"/><text class="t" x="156" y="260">안쪽 확정 최악 40초</text>
+<rect class="over" x="540" y="244" width="10" height="22"/>
+<line class="dw" x1="540" y1="140" x2="540" y2="280"/><text class="wt" x="536" y="138" text-anchor="end">바깥 기한 44초</text>
+<line class="da" x1="590" y1="140" x2="590" y2="280"/><text class="at" x="594" y="138">가운데 기한 49초</text>
 </svg>
-<figcaption>1차 수정 값(바깥 read 44초, 가운데 read 44초, 안쪽 확정 최악 40초)에서 앞 구간이 5초 걸린 경우. 같은 44초라도 가운데 read는 앞 구간 뒤에 출발해 49초에 끝납니다. 안쪽은 45초에 끝나지만, 바깥은 44초에 먼저 끊습니다.</figcaption>
+<figcaption>1차 수정 값(바깥 read 44초, 가운데 read 44초, 안쪽 확정 최악 40초)에서 앞 구간이 5초 걸린 경우. 위는 두 timeout이 시간을 세기 시작하는 간선이고, 아래는 같은 시간축에 놓은 두 timeout입니다. 가운데 read는 앞 구간 뒤에 출발해 49초에 끝나고, 안쪽이 45초에 끝나기 전에 바깥이 44초에 먼저 끊습니다.</figcaption>
 </figure>
 
 이 누락에서 배운 것은 비교의 시작점입니다. 1차 수정은 바깥 read와 안쪽 확정 최악을 나란히 놓고 비교했습니다. 하지만 두 값은 서로 다른 시각에 출발하는 시계였습니다. 비교하려면 먼저 시작점을 바깥의 시계로 맞춰야 했습니다. 시작점을 맞추면 최종 결정의 첫 규칙이 나옵니다.
@@ -130,20 +149,41 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 바깥은 �
 그사이 안쪽은 끊긴 줄 모르고 작업을 계속합니다. 조회가 끝내 실패하면 안쪽은 보상 취소를 합니다. 사용자는 성공을 봤는데 내부 승인은 취소된 상태가 남습니다. 끊은 층의 후속 동작(성공 응답)과 안쪽의 실패 처리(보상 취소)가 반대 방향이라 생긴 어긋남입니다.
 
 <figure class="tb-fig">
-<svg viewBox="0 0 680 195" role="img" aria-label="바깥이 먼저 끊으면 후속 동작은 내부 승인 취소이고 안쪽의 보상 취소와 같은 취소 방향이라 상태가 일치합니다. 가운데가 먼저 끊으면 후속 동작은 성공 + 미확인 응답이라 안쪽의 보상 취소와 반대 방향이 되어 응답과 내부 상태가 어긋납니다.">
-<text class="m" x="20" y="20">먼저 끊는 층</text><text class="m" x="150" y="20">끊은 층의 후속 동작</text><text class="m" x="370" y="20">안쪽의 실패 처리</text><text class="m" x="540" y="20">최종 상태</text>
-<rect class="b" x="5" y="32" width="670" height="70" rx="8"/>
-<text class="tb" x="20" y="62">바깥</text><text class="m" x="20" y="82">채택</text>
-<text class="t" x="150" y="62">내부 승인 취소</text><text class="okt" x="150" y="82">취소 방향</text>
-<text class="t" x="370" y="62">보상 취소</text><text class="okt" x="370" y="82">취소 방향</text>
-<text class="okt" x="540" y="62">일치</text><text class="m" x="540" y="82">둘 다 취소</text>
-<rect class="b" x="5" y="114" width="670" height="70" rx="8"/>
-<text class="tb" x="20" y="144">가운데</text><text class="m" x="20" y="164">기각한 안</text>
-<text class="t" x="150" y="144">성공 + 미확인 응답</text><text class="wt" x="150" y="164">성공 방향</text>
-<text class="t" x="370" y="144">보상 취소</text><text class="okt" x="370" y="164">취소 방향</text>
-<text class="wt" x="540" y="144">어긋남</text><text class="m" x="540" y="164">응답 성공, 내부 취소</text>
+<svg viewBox="0 0 680 412" role="img" aria-label="안쪽이 오래 걸리다 실패하는 같은 경로에서 먼저 끊는 층만 다른 두 설계입니다. 바깥이 먼저 끊으면 바깥이 내부 승인을 취소하고 사용자에게 실패를 돌려주며, 안쪽의 보상 취소와 같은 방향이라 일치합니다. 가운데가 먼저 끊으면 가운데가 성공 + 미확인을 돌려줘 사용자는 성공을 받지만, 안쪽의 보상 취소로 내부 승인은 취소되어 어긋납니다.">
+<defs><marker id="tb-ah-c" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-wh-c" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker><marker id="tb-rh-c" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="rh"/></marker></defs>
+<rect class="pn" x="4" y="4" width="672" height="196" rx="8"/><text class="tb" x="16" y="26">바깥이 먼저 끊음 (채택)</text>
+<rect class="b" x="16" y="90" width="64" height="34" rx="6"/><text class="t" x="48" y="111.5" text-anchor="middle">사용자</text>
+<rect class="bk" x="110" y="90" width="84" height="34" rx="6"/><text class="tb" x="152" y="111.5" text-anchor="middle">바깥</text>
+<rect class="bk" x="270" y="90" width="84" height="34" rx="6"/><text class="tb" x="312" y="111.5" text-anchor="middle">가운데</text>
+<rect class="b" x="420" y="40" width="100" height="34" rx="6"/><text class="t" x="470" y="61.5" text-anchor="middle">내부 승인</text>
+<rect class="bk" x="420" y="144" width="100" height="34" rx="6"/><text class="tb" x="470" y="165.5" text-anchor="middle">안쪽</text>
+<line class="a" x1="80" y1="101" x2="108" y2="101" marker-end="url(#tb-ah-c)"/>
+<line class="a" x1="194" y1="101" x2="268" y2="101" marker-end="url(#tb-ah-c)"/><text class="m" x="231" y="93" text-anchor="middle">바깥 read</text>
+<path class="a" d="M312,90 L312,64 L418,64" marker-end="url(#tb-ah-c)"/>
+<path class="a" d="M312,124 L312,161 L418,161" marker-end="url(#tb-ah-c)"/><text class="m" x="320" y="152">가운데 read</text>
+<path class="fa" d="M492,142 L492,76" marker-end="url(#tb-wh-c)"/><text class="wl" x="484" y="114" text-anchor="end">보상 취소</text>
+<line class="cut" x1="225" y1="95" x2="237" y2="107"/><line class="cut" x1="225" y1="107" x2="237" y2="95"/><text class="wl" x="231" y="134" text-anchor="middle">바깥 read 만료</text>
+<path class="fa" d="M152,90 L152,50 L418,50" marker-end="url(#tb-wh-c)"/><text class="wl" x="160" y="44">내부 승인 취소</text>
+<path class="fa" d="M108,115 L82,115" marker-end="url(#tb-wh-c)"/>
+<text class="m" x="48" y="144" text-anchor="middle">받은 응답</text><text class="wt" x="48" y="160" text-anchor="middle">실패</text>
+<rect class="b" x="550" y="86" width="118" height="62" rx="6"/><text class="t" x="609" y="105" text-anchor="middle">응답 실패</text><text class="t" x="609" y="121" text-anchor="middle">내부 취소</text><text class="okt" x="609" y="139" text-anchor="middle">일치</text>
+<rect class="pn" x="4" y="212" width="672" height="196" rx="8"/><text class="tb" x="16" y="234">가운데가 먼저 끊음 (기각한 안)</text>
+<rect class="b" x="16" y="298" width="64" height="34" rx="6"/><text class="t" x="48" y="319.5" text-anchor="middle">사용자</text>
+<rect class="bk" x="110" y="298" width="84" height="34" rx="6"/><text class="tb" x="152" y="319.5" text-anchor="middle">바깥</text>
+<rect class="bk" x="270" y="298" width="84" height="34" rx="6"/><text class="tb" x="312" y="319.5" text-anchor="middle">가운데</text>
+<rect class="b" x="420" y="248" width="100" height="34" rx="6"/><text class="t" x="470" y="269.5" text-anchor="middle">내부 승인</text>
+<rect class="bk" x="420" y="352" width="100" height="34" rx="6"/><text class="tb" x="470" y="373.5" text-anchor="middle">안쪽</text>
+<line class="a" x1="80" y1="309" x2="108" y2="309" marker-end="url(#tb-ah-c)"/>
+<line class="a" x1="194" y1="309" x2="268" y2="309" marker-end="url(#tb-ah-c)"/><text class="m" x="231" y="301" text-anchor="middle">바깥 read</text>
+<path class="a" d="M312,298 L312,272 L418,272" marker-end="url(#tb-ah-c)"/>
+<path class="a" d="M312,332 L312,369 L418,369" marker-end="url(#tb-ah-c)"/><text class="m" x="320" y="360">가운데 read</text>
+<path class="fa" d="M492,350 L492,284" marker-end="url(#tb-wh-c)"/><text class="wl" x="484" y="322" text-anchor="end">보상 취소</text>
+<line class="cut" x1="359" y1="363" x2="371" y2="375"/><line class="cut" x1="359" y1="375" x2="371" y2="363"/><text class="wl" x="365" y="398" text-anchor="middle">가운데 read 만료</text>
+<path class="ra" d="M268,323 L196,323" marker-end="url(#tb-rh-c)"/><path class="ra" d="M108,323 L82,323" marker-end="url(#tb-rh-c)"/><text class="at" x="231" y="342" text-anchor="middle">성공 + 미확인</text>
+<text class="m" x="48" y="352" text-anchor="middle">받은 응답</text><text class="at" x="48" y="368" text-anchor="middle">성공</text>
+<rect class="b" x="550" y="294" width="118" height="62" rx="6"/><text class="t" x="609" y="313" text-anchor="middle">응답 성공</text><text class="t" x="609" y="329" text-anchor="middle">내부 취소</text><text class="wt" x="609" y="347" text-anchor="middle">어긋남</text>
 </svg>
-<figcaption>끊는 층을 고른 기준. 안쪽이 오래 걸리다 실패하면 안쪽은 보상 취소를 합니다. 끊은 층의 후속 동작도 취소 방향이어야 최종 상태가 맞습니다.</figcaption>
+<figcaption>안쪽이 오래 걸리다 실패하는 같은 경로에서, 먼저 끊는 층만 다른 두 설계입니다. 주황 점선은 취소와 실패 쪽 동작, 파랑 실선은 성공 응답입니다. 바깥이 끊으면 사용자 응답과 내부 승인이 같은 방향으로 끝나고, 가운데가 끊으면 사용자는 성공을 받는데 내부 승인은 취소됩니다.</figcaption>
 </figure>
 
 시뮬레이터의 「대표 경우」에서 「가운데 read만 줄임, 조회가 모두 timeout」을 고르면 이 경우가 나옵니다. 바깥 read는 60초, 가운데 read는 15초입니다. 먼저 끊는 층은 가운데이고, 사용자 응답은 "성공 + 미확인", 내부 승인은 취소로 남습니다. 자금 판정은 "자금은 맞음, 외부 보류 남음"이라 이 줄만 보면 문제가 없어 보입니다. 어긋남은 응답 판정 줄에 "어긋남 (사용자 응답 성공, 내부 취소)"로 따로 드러납니다.
@@ -153,23 +193,41 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 바깥은 �
 다만 이 기준은 실패 경로에만 답합니다. 안쪽이 늦게 성공하는 경로에서는 방향을 맞춰도 어긋납니다. 바깥이 끊고 내부 승인을 취소한 뒤에 외부 승인이 확정되기 때문입니다. 그 경로는 규칙 1이 막습니다. 규칙 1은 확정 경로에서 바깥이 끊지 않게 하고, 규칙 2는 그래도 끊긴다면 끊는 층이 바깥이 되게 합니다. 두 규칙은 서로 다른 경로를 맡습니다.
 
 <figure class="tb-fig">
-<svg viewBox="0 0 680 222" role="img" aria-label="안쪽이 오래 걸리는 경로는 둘로 갈립니다. 늦게 성공하는 경로는 규칙 1이 바깥이 끊지 않게 막고, 늦게 실패하는 경로는 규칙 2가 끊는 층을 바깥으로 정해 취소 방향으로 맞춥니다.">
-<defs><marker id="tb-ah-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
-<rect class="b" x="240" y="8" width="200" height="40" rx="6"/><text class="tb" x="340" y="33" text-anchor="middle">안쪽이 오래 걸리는 경로</text>
-<path class="a" d="M340,48 L340,68 L170,68 L170,93" marker-end="url(#tb-ah-d)"/>
-<path class="a" d="M340,68 L510,68 L510,93" marker-end="url(#tb-ah-d)"/>
-<rect class="bk" x="20" y="95" width="300" height="118" rx="8"/>
-<text class="tb" x="170" y="120" text-anchor="middle">늦게 성공하는 경로</text>
-<text class="t" x="170" y="145" text-anchor="middle">규칙 1: 바깥 read &gt; 예산</text>
-<text class="m" x="170" y="165" text-anchor="middle">앞 구간 최대 + 연결 + 안쪽 확정 최악 + 여유</text>
-<text class="okt" x="170" y="192" text-anchor="middle">바깥이 끊지 않음 → 일치</text>
-<rect class="bk" x="360" y="95" width="300" height="118" rx="8"/>
-<text class="tb" x="510" y="120" text-anchor="middle">늦게 실패하는 경로</text>
-<text class="t" x="510" y="145" text-anchor="middle">규칙 2: 가운데 read ≥ 바깥 read</text>
-<text class="m" x="510" y="165" text-anchor="middle">끊긴다면 바깥이 끊고 내부 승인을 취소</text>
-<text class="okt" x="510" y="192" text-anchor="middle">안쪽 보상 취소와 같은 방향 → 일치</text>
+<svg viewBox="0 0 680 432" role="img" aria-label="위: 안쪽이 늦게 성공하는 경로에서 규칙 1은 바깥 read 60초가 앞 구간 최대 20초, 연결 4초, 안쪽 확정 최악 32초, 여유 2초의 합 58초보다 크게 해 바깥이 끊지 않게 합니다. 아래: 안쪽이 늦게 실패하는 경로에서 규칙 2는 가운데 read를 바깥 read 이상으로 둬 바깥이 먼저 끊고, 바깥의 내부 승인 취소와 안쪽의 보상 취소가 같은 방향이 되게 합니다.">
+<defs><marker id="tb-ah-d" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-wh-d" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker><marker id="tb-rh-d" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="rh"/></marker></defs>
+<rect class="pn" x="4" y="4" width="672" height="206" rx="8"/><text class="tb" x="16" y="26">안쪽이 늦게 성공하는 경로</text>
+<rect class="b" x="16" y="90" width="64" height="34" rx="6"/><text class="t" x="48" y="111.5" text-anchor="middle">사용자</text>
+<rect class="bk" x="110" y="90" width="84" height="34" rx="6"/><text class="tb" x="152" y="111.5" text-anchor="middle">바깥</text>
+<rect class="bk" x="270" y="90" width="84" height="34" rx="6"/><text class="tb" x="312" y="111.5" text-anchor="middle">가운데</text>
+<rect class="b" x="420" y="40" width="100" height="34" rx="6"/><text class="t" x="470" y="61.5" text-anchor="middle">내부 승인</text>
+<rect class="bk" x="420" y="144" width="100" height="34" rx="6"/><text class="tb" x="470" y="165.5" text-anchor="middle">안쪽</text>
+<rect class="b" x="570" y="144" width="100" height="34" rx="6"/><text class="t" x="620" y="165.5" text-anchor="middle">외부 파트너</text>
+<line class="a" x1="80" y1="101" x2="108" y2="101" marker-end="url(#tb-ah-d)"/>
+<line class="hl" x1="194" y1="101" x2="267" y2="101" marker-end="url(#tb-rh-d)"/><text class="at" x="231" y="93" text-anchor="middle">바깥 read 60</text>
+<path class="hl" d="M312,90 L312,64 L417,64" marker-end="url(#tb-rh-d)"/><text class="at" x="320" y="82">① 최대 20</text>
+<path class="hl" d="M312,124 L312,161 L417,161" marker-end="url(#tb-rh-d)"/><text class="at" x="320" y="152">② 연결 4</text>
+<line class="hl" x1="520" y1="161" x2="567" y2="161" marker-end="url(#tb-rh-d)"/><text class="at" x="545" y="194" text-anchor="middle">확정 최악 32</text>
+<text class="t" x="420" y="26">규칙 1: 60 &gt; 20 + 4 + 32 + 여유 2 = 58</text>
+<text class="okt" x="160" y="154" text-anchor="middle">바깥이 끊지 않음</text><text class="m" x="160" y="170" text-anchor="middle">외부 승인, 내부 승인</text>
+<rect class="pn" x="4" y="222" width="672" height="206" rx="8"/><text class="tb" x="16" y="244">안쪽이 늦게 실패하는 경로</text>
+<rect class="b" x="16" y="308" width="64" height="34" rx="6"/><text class="t" x="48" y="329.5" text-anchor="middle">사용자</text>
+<rect class="bk" x="110" y="308" width="84" height="34" rx="6"/><text class="tb" x="152" y="329.5" text-anchor="middle">바깥</text>
+<rect class="bk" x="270" y="308" width="84" height="34" rx="6"/><text class="tb" x="312" y="329.5" text-anchor="middle">가운데</text>
+<rect class="b" x="420" y="258" width="100" height="34" rx="6"/><text class="t" x="470" y="279.5" text-anchor="middle">내부 승인</text>
+<rect class="bk" x="420" y="362" width="100" height="34" rx="6"/><text class="tb" x="470" y="383.5" text-anchor="middle">안쪽</text>
+<rect class="b" x="570" y="362" width="100" height="34" rx="6"/><text class="t" x="620" y="383.5" text-anchor="middle">외부 파트너</text>
+<line class="a" x1="80" y1="319" x2="108" y2="319" marker-end="url(#tb-ah-d)"/>
+<line class="hl" x1="194" y1="319" x2="267" y2="319" marker-end="url(#tb-rh-d)"/><text class="at" x="231" y="311" text-anchor="middle">바깥 read 60</text>
+<line class="cut" x1="225" y1="313" x2="237" y2="325"/><line class="cut" x1="225" y1="325" x2="237" y2="313"/>
+<path class="a" d="M312,308 L312,282 L418,282" marker-end="url(#tb-ah-d)"/>
+<path class="hl" d="M312,342 L312,379 L417,379" marker-end="url(#tb-rh-d)"/><text class="at" x="320" y="370">② 가운데 read 60</text>
+<line class="a" x1="520" y1="379" x2="568" y2="379" marker-end="url(#tb-ah-d)"/><text class="wl" x="545" y="412" text-anchor="middle">조회 실패</text>
+<text class="t" x="420" y="244">규칙 2: ② 60 ≥ 바깥 read 60</text>
+<path class="fa" d="M152,308 L152,268 L418,268" marker-end="url(#tb-wh-d)"/><text class="wl" x="160" y="262">바깥이 먼저 끊고 내부 승인 취소</text>
+<path class="fa" d="M492,360 L492,294" marker-end="url(#tb-wh-d)"/><text class="wl" x="500" y="332">보상 취소</text>
+<text class="okt" x="160" y="372" text-anchor="middle">두 취소가 같은 방향</text><text class="m" x="160" y="388" text-anchor="middle">최종 상태가 어긋나지 않음</text>
 </svg>
-<figcaption>두 규칙이 맡는 경로. 늦은 성공은 규칙 1이, 늦은 실패는 규칙 2가 막습니다.</figcaption>
+<figcaption>두 규칙이 맡는 경로. 파랑 굵은 선은 그 규칙이 제약하는 간선이고, 숫자는 최종 결정의 재구성 값(초)입니다. 늦은 성공은 규칙 1이 바깥이 끊지 않게 막고, 늦은 실패는 규칙 2가 끊는 층을 바깥으로 정합니다.</figcaption>
 </figure>
 
 ## 상수로 버티는 동안
