@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>중첩 호출 timeout 시뮬레이터</title>
+<style>
+:root{--bg:#fbfcfe;--fg:#1d2733;--muted:#54667e;--line:#c9d3e0;--panel:#ffffff;--accent:#1f6fd0;--work:#7fa8dc;--timeout:#d9822b;--comp:#4c9a6a;--orphan:#b8475a;--window:rgba(31,111,208,0.10);--ok:#2f7d4f;--bad:#b3261e;}
+[data-theme="dark"]{--bg:#0c1524;--fg:#dbe4f0;--muted:#98abc9;--line:#2c3b52;--panel:#111d30;--accent:#68b6ff;--work:#4f7fb8;--timeout:#e09a4f;--comp:#5fb383;--orphan:#e0798a;--window:rgba(104,182,255,0.12);--ok:#6fcf97;--bad:#ff8a80;}
+*{box-sizing:border-box;}
+body{margin:0;padding:12px;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px;}
+label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;}
+select,input{max-width:100%;font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 6px;}
+input[type=number]{width:4.2em;}
+input[type=range]{padding:0;width:140px;}
+.budget{overflow-wrap:anywhere;font-size:13px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;}
+.budget b{color:var(--fg);}
+.pass{color:var(--ok);font-weight:600;}
+.fail{color:var(--bad);font-weight:600;}
+.hold{color:var(--fg);font-weight:600;}
+svg{display:block;width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;}
+svg text{fill:var(--fg);font-size:11px;}
+svg .muted{fill:var(--muted);}
+table{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:8px;font-size:13px;}
+td{overflow-wrap:anywhere;}
+td{border-top:1px solid var(--line);padding:4px 6px;vertical-align:top;}
+td:first-child{color:var(--muted);width:9em;white-space:nowrap;}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin:6px 0 0;}
+.sw{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;}
+</style>
+</head>
+<body>
+<div class="row">
+  <label>대표 경우 <select id="scenario"></select></label>
+  <label>값 묶음 <select id="preset"></select></label>
+</div>
+<div class="row">
+  <label>바깥 read <input id="outerRead" type="number" min="1" max="200" step="1"></label>
+  <label>가운데 read <input id="middleRead" type="number" min="1" max="200" step="1"></label>
+  <label>외부 호출 connect <input id="innerConnect" type="number" min="0" max="30" step="1"></label>
+  <label>read <input id="innerRead" type="number" min="1" max="60" step="1"></label>
+  <label>조회 최대 <input id="attempts" type="number" min="1" max="5" step="1"></label>
+</div>
+<div class="row">
+  <label>앞 구간 <input id="front" type="range" min="0.5" max="20" step="0.5"> <span id="frontVal"></span>초</label>
+  <label>앞 구간 횟수 <select id="path"><option value="1">1회</option><option value="2">2회</option></select></label>
+</div>
+<div class="budget" id="budget"></div>
+<svg id="chart" viewBox="0 0 760 250" role="img" aria-label="층별 기한과 작업 막대"></svg>
+<div class="legend">
+  <span><span class="sw" style="background:var(--window)"></span>기다리는 구간</span>
+  <span><span class="sw" style="background:var(--work)"></span>작업</span>
+  <span><span class="sw" style="background:var(--timeout)"></span>timeout 난 호출</span>
+  <span><span class="sw" style="background:var(--comp)"></span>보상 취소</span>
+  <span><span class="sw" style="background:var(--orphan)"></span>바깥이 끊은 뒤에도 도는 작업</span>
+</div>
+<table id="readout"></table>
+<script>
+const FRONT_MAX = 20;
+const LINK = 4;
+const MARGIN = 2;
+const OP = 0.5;
+const OK = (sec) => ({ ok: true, sec });
+const TIMEOUT = { ok: false };
+
+const PRESETS = {
+  incident: { label: "사건 당시 값 (20, 20, 조회 3회)", outerRead: 20, middleRead: 20, innerConnect: 4, innerRead: 10, attempts: 3 },
+  first: { label: "1차 수정 (44, 44, 조회 3회)", outerRead: 44, middleRead: 44, innerConnect: 2, innerRead: 6, attempts: 3 },
+  final: { label: "안 1 (60, 60, 조회 2회)", outerRead: 60, middleRead: 60, innerConnect: 2, innerRead: 6, attempts: 2 },
+  middleOnly: { label: "가운데 read만 줄인 안 (60, 15, 조회 2회)", outerRead: 60, middleRead: 15, innerConnect: 2, innerRead: 6, attempts: 2 },
+};
+
+function baseCalls() {
+  return { retrieve: [OK(1)], confirm: { ok: true, sec: 1, applyAfter: 1 }, recheck: OK(1), decline: { retrieve: [OK(1)], postSec: 1 }, overrun: 0 };
+}
+const SLOW = () => ({ retrieve: [TIMEOUT, OK(8)], confirm: { ok: false, applyAfter: 4 }, recheck: OK(8), decline: { retrieve: [OK(1)], postSec: 1 }, overrun: 0 });
+
+const SCENARIOS = {
+  normal: { label: "정상", preset: "final", front: 1, path: 1, calls: baseCalls },
+  worst: { label: "안 1, 확정 최악 (앞 구간 20초)", preset: "final", front: 20, path: 1, calls: SLOW },
+  firstFix: { label: "1차 수정, 확정 최악", preset: "first", front: 4, path: 1,
+    calls: () => ({ ...SLOW(), retrieve: [TIMEOUT, TIMEOUT, OK(8)] }) },
+  lateConfirm: { label: "1차 수정, 늦은 확정이 거절보다 먼저", preset: "first", front: 20, path: 1, calls: SLOW },
+  declineFirst: { label: "1차 수정, 거절이 확정보다 먼저", preset: "first", front: 20, path: 1,
+    calls: () => ({ ...SLOW(), confirm: { ok: false, applyAfter: 12 } }) },
+  compensate: { label: "안 1, 조회가 모두 timeout", preset: "final", front: 20, path: 1,
+    calls: () => ({ ...baseCalls(), retrieve: [TIMEOUT, TIMEOUT] }) },
+  twoFront: { label: "안 1, 앞 구간 2회 (19초 × 2)", preset: "final", front: 19, path: 2, calls: SLOW },
+  middleOnly: { label: "가운데 read만 줄임, 조회가 모두 timeout", preset: "middleOnly", front: 20, path: 1,
+    calls: () => ({ ...baseCalls(), retrieve: [TIMEOUT, TIMEOUT] }) },
+  incident: { label: "사건 당시 값, 사건에 가까운 경우", preset: "incident", front: 0.5, path: 1,
+    calls: () => ({ retrieve: [TIMEOUT, TIMEOUT, OK(4)], confirm: { ok: true, sec: 0.5, applyAfter: 0.5 }, recheck: OK(1), decline: { retrieve: [TIMEOUT, OK(1)], postSec: 0.5 }, overrun: 2 }) },
+};
+
+function callDur(c, t, overrun) { return c.ok ? c.sec : t.innerConnect + t.innerRead + overrun; }
+
+function runInner(t, calls, w0, declineAt) {
+  const bars = [], events = [];
+  let wt = w0, found = false;
+  for (let i = 0; i < t.attempts; i++) {
+    const c = calls.retrieve[i] ?? TIMEOUT;
+    const d = callDur(c, t, calls.overrun);
+    bars.push({ lane: 2, start: wt, end: wt + d, kind: c.ok ? "work" : "timeout", label: `조회 ${i + 1}` });
+    wt += d;
+    if (c.ok) { found = true; break; }
+  }
+  const out = { bars, events, sentAt: null, appliedAt: null, accepted: false, compAt: null };
+  const comp = (text) => { events.push({ at: wt, who: "안쪽", text }); wt += OP; out.compAt = wt; bars.push({ lane: 2, start: wt - OP, end: wt, kind: "comp", label: "" }); };
+  if (!found) { comp(`조회 ${t.attempts}회가 모두 timeout, 보상 취소`); return { ...out, end: wt, result: "FAILED" }; }
+  const cf = calls.confirm;
+  out.sentAt = wt;
+  const ta = cf.applyAfter == null ? null : wt + cf.applyAfter;
+  out.accepted = ta != null && (declineAt == null || declineAt > ta);
+  out.appliedAt = out.accepted ? ta : null;
+  const dc = callDur(cf, t, calls.overrun);
+  bars.push({ lane: 2, start: wt, end: wt + dc, kind: cf.ok ? "work" : "timeout", label: "확정" });
+  wt += dc;
+  if (cf.ok) {
+    if (out.accepted) { events.push({ at: wt, who: "안쪽", text: "확정 성공" }); return { ...out, end: wt, result: "SUCCESS" }; }
+    comp("확정 거부 (이미 거절됨), 보상 취소"); return { ...out, end: wt, result: "FAILED" };
+  }
+  const rc = calls.recheck;
+  const dr = callDur(rc, t, calls.overrun);
+  bars.push({ lane: 2, start: wt, end: wt + dr, kind: rc.ok ? "work" : "timeout", label: "재조회" });
+  wt += dr;
+  if (!rc.ok) { events.push({ at: wt, who: "안쪽", text: "재조회 timeout, 보류" }); return { ...out, end: wt, result: "HOLD" }; }
+  if (out.accepted && ta <= wt) { events.push({ at: wt, who: "안쪽", text: "재조회에서 승인 확인" }); return { ...out, end: wt, result: "SUCCESS" }; }
+  if (declineAt != null && declineAt <= wt) { comp("재조회에서 거절 확인, 보상 취소"); return { ...out, end: wt, result: "FAILED" }; }
+  events.push({ at: wt, who: "안쪽", text: "재조회에서 아직 처리 중, 보류" });
+  return { ...out, end: wt, result: "HOLD" };
+}
+
+function simulate(t, front, path, calls) {
+  const bars = [], events = [];
+  bars.push({ lane: 0, start: 0, end: t.outerRead, kind: "window", label: `바깥 read ${t.outerRead}초` });
+  const f = Math.min(front, FRONT_MAX);
+  let now = 0;
+  for (let i = 0; i < path; i++) { bars.push({ lane: 1, start: now, end: now + f, kind: "work", label: "앞 구간" }); now += f; }
+  const w0 = now;
+  const midDeadline = w0 + t.middleRead;
+  bars.push({ lane: 1, start: w0, end: midDeadline, kind: "window", label: `가운데 read ${t.middleRead}초` });
+  events.push({ at: w0, who: "가운데", text: "앞 구간 끝, 안쪽 호출 (가운데의 시계가 여기서 출발)" });
+
+  let inner = runInner(t, calls, w0, null);
+  const midAt = Math.min(inner.end, midDeadline);
+  const midResult = inner.end <= midDeadline ? inner.result : "UNKNOWN";
+  const outerCut = midAt > t.outerRead;
+  let firstCut = "없음";
+  if (outerCut) firstCut = "바깥";
+  else if (inner.end > midDeadline) firstCut = "가운데";
+
+  let user, internalCancelAt = null, declineAt = null;
+  const tail = [];
+  if (!outerCut) {
+    user = midResult === "SUCCESS" ? "성공" : midResult === "FAILED" ? "실패" : "성공 + 미확인";
+    if (midResult === "UNKNOWN") events.push({ at: midDeadline, who: "가운데", text: "안쪽 read timeout, 성공 + 미확인으로 응답" });
+    events.push({ at: midAt, who: "바깥", text: `응답 받음: ${user}` });
+  } else {
+    user = "실패 (바깥 timeout)";
+    events.push({ at: t.outerRead, who: "바깥", text: "read timeout" });
+    internalCancelAt = t.outerRead + OP;
+    events.push({ at: internalCancelAt, who: "바깥", text: "내부 승인 취소" });
+    tail.push({ lane: 0, start: t.outerRead, end: internalCancelAt, kind: "orphan", label: "" });
+    let dt = internalCancelAt + OP;
+    events.push({ at: dt, who: "바깥", text: "외부 파트너에 거절 통지 시작" });
+    let found = false;
+    for (let i = 0; i < t.attempts; i++) {
+      const c = calls.decline.retrieve[i] ?? TIMEOUT;
+      const d = callDur(c, t, calls.overrun);
+      tail.push({ lane: 3, start: dt, end: dt + d, kind: c.ok ? "orphan" : "timeout", label: `조회 ${i + 1}` });
+      dt += d;
+      if (c.ok) { found = true; break; }
+    }
+    if (!found) events.push({ at: dt, who: "거절 통지", text: "조회 실패로 거절을 보내지 못함" });
+    else {
+      const applyAt = dt + calls.decline.postSec;
+      tail.push({ lane: 3, start: dt, end: applyAt, kind: "orphan", label: "거절" });
+      const ta = inner.sentAt != null && calls.confirm.applyAfter != null ? inner.sentAt + calls.confirm.applyAfter : null;
+      if (ta != null && ta <= applyAt) events.push({ at: applyAt, who: "외부 파트너", text: "거절 거부 (이미 승인됨)" });
+      else { declineAt = applyAt; events.push({ at: applyAt, who: "외부 파트너", text: "거절 반영" }); }
+    }
+    inner = runInner(t, calls, w0, declineAt);
+  }
+  for (const e of inner.events) events.push(e);
+  for (const b of inner.bars) bars.push(outerCut && b.end > t.outerRead ? { ...b, orphanFrom: t.outerRead } : b);
+  for (const b of tail) bars.push(b);
+  if (inner.appliedAt != null) events.push({ at: inner.appliedAt, who: "외부 파트너", text: "승인 반영" });
+  if (inner.compAt != null && (internalCancelAt == null || inner.compAt < internalCancelAt)) internalCancelAt = inner.compAt;
+
+  const external = inner.accepted ? "승인" : declineAt != null ? "거절" : "보류";
+  const internal = internalCancelAt != null ? "취소" : "승인";
+  const userOk = user.startsWith("성공");
+  let money;
+  if ((external === "승인") !== (internal === "승인")) money = `어긋남 (내부 ${internal}, 외부 ${external})`;
+  else if (external === "보류") money = "자금은 맞음, 외부 보류 남음";
+  else money = "일치";
+  const response = userOk !== (internal === "승인") ? `어긋남 (사용자 응답 ${userOk ? "성공" : "실패"}, 내부 ${internal})` : "일치";
+  events.sort((a, b) => a.at - b.at);
+  const end = Math.max(t.outerRead, midDeadline, ...bars.map((b) => b.end));
+  return { w0, midDeadline, firstCut, user, external, internal, money, response, bars, events, end };
+}
+
+function budget(t, path) {
+  const per = t.innerConnect + t.innerRead;
+  const innerWorst = (t.attempts + 2) * per;
+  const need = FRONT_MAX * path + LINK + innerWorst + MARGIN;
+  return { per, innerWorst, need, rule1: need < t.outerRead, rule2: t.middleRead >= t.outerRead, covers: t.outerRead - LINK - innerWorst - MARGIN };
+}
+
+if (typeof document !== "undefined") {
+  const $ = (id) => document.getElementById(id);
+  const fields = ["outerRead", "middleRead", "innerConnect", "innerRead", "attempts"];
+  for (const [k, s] of Object.entries(SCENARIOS)) $("scenario").add(new Option(s.label, k));
+  for (const [k, p] of Object.entries(PRESETS)) $("preset").add(new Option(p.label, k));
+  let calls = baseCalls();
+
+  function applyPreset(key) { const p = PRESETS[key]; for (const f of fields) $(f).value = p[f]; }
+  function applyScenario(key) {
+    const s = SCENARIOS[key];
+    $("preset").value = s.preset; applyPreset(s.preset);
+    $("front").value = s.front; $("path").value = String(s.path); calls = s.calls();
+  }
+  function readInputs() {
+    const t = {}; for (const f of fields) t[f] = Math.max(0, Number($(f).value) || 0);
+    t.attempts = Math.max(1, Math.round(t.attempts));
+    return t;
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function render() {
+    const t = readInputs(), front = Number($("front").value), path = Number($("path").value);
+    $("frontVal").textContent = front;
+    const r = simulate(t, front, path, calls), b = budget(t, path);
+    $("budget").innerHTML =
+      `<b>규칙 1</b> 앞 구간 최대 ${FRONT_MAX}초 × ${path} + 연결 ${LINK} + 안쪽 확정 최악 ${b.innerWorst} ((조회 ${t.attempts} + 2) × ${b.per}) + 여유 ${MARGIN} = <b>${b.need}초</b> &lt; 바깥 ${t.outerRead}초 → ` +
+      `<span class="${b.rule1 ? "pass" : "fail"}">${b.rule1 ? "지킴" : "어김"}</span>. 감당하는 앞 구간 ${b.covers > 0 ? b.covers + "초" : "없음"}<br>` +
+      `<b>규칙 2</b> 가운데 read ${t.middleRead}초 ≥ 바깥 read ${t.outerRead}초 → <span class="${b.rule2 ? "pass" : "fail"}">${b.rule2 ? "지킴" : "어김"}</span><br>` +
+      `예산식은 연결 ${LINK}초와 여유 ${MARGIN}초를 안전분으로 넣습니다. 아래 계산은 연결을 0초로 보고, 내부 처리는 각 ${OP}초로 봅니다.`;
+    drawChart(r, t);
+    $("readout").innerHTML = [
+      ["먼저 끊는 층", r.firstCut], ["사용자 응답", r.user], ["외부 파트너", r.external], ["내부 승인", r.internal],
+      ["자금 판정", r.money], ["응답 판정", r.response],
+      ["일어난 순서", r.events.map((e) => `${e.at.toFixed(1)}초 ${esc(e.who)}: ${esc(e.text)}`).join("<br>")],
+    ].map(([k, v]) => `<tr><td>${k}</td><td>${k.endsWith("판정") ? `<span class="${v === "일치" ? "pass" : v.startsWith("어긋남") ? "fail" : "hold"}">${v}</span>` : v}</td></tr>`).join("");
+  }
+
+  function drawChart(r, t) {
+    const W = 760, L = 78, R = 70, top = 26, laneH = 46, lanes = ["바깥", "가운데", "안쪽", "거절 통지"];
+    const H = top + lanes.length * laneH + 22;
+    const max = Math.ceil(r.end / 10) * 10 || 10;
+    const x = (s) => L + (s / max) * (W - L - R);
+    const fill = { work: "var(--work)", timeout: "var(--timeout)", comp: "var(--comp)", orphan: "var(--orphan)", window: "var(--window)" };
+    let s = `<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="var(--orphan)" opacity="0.35"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--orphan)" stroke-width="3"/></pattern></defs>`;
+    for (let v = 0; v <= max; v += 10) s += `<line x1="${x(v)}" y1="${top - 6}" x2="${x(v)}" y2="${H - 18}" stroke="var(--line)" stroke-width="0.6"/><text x="${x(v)}" y="${H - 5}" text-anchor="middle" class="muted">${v}초</text>`;
+    lanes.forEach((name, i) => { s += `<text x="8" y="${top + i * laneH + laneH / 2 + 4}">${name}</text>`; });
+    for (const b of r.bars) {
+      const y = top + b.lane * laneH + (b.kind === "window" ? 6 : 12), h = b.kind === "window" ? laneH - 12 : laneH - 24;
+      const w = Math.max(1.5, x(b.end) - x(b.start));
+      s += `<rect x="${x(b.start)}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill[b.kind]}"/>`;
+      if (b.orphanFrom != null) { const xs = Math.max(x(b.start), x(b.orphanFrom)); s += `<rect x="${xs}" y="${y}" width="${Math.max(0, x(b.end) - xs)}" height="${h}" rx="3" fill="url(#hatch)"/>`; }
+      if (b.label && w > 34) s += `<text x="${x(b.start) + 4}" y="${y + h / 2 + 4}">${b.label}</text>`;
+    }
+    const vline = (at, label, color, right) => `<line x1="${x(at)}" y1="${top - 8}" x2="${x(at)}" y2="${H - 18}" stroke="${color}" stroke-width="1.6" stroke-dasharray="4 3"/><text x="${x(at) + (right ? 3 : -3)}" y="${top - 12}" text-anchor="${right ? "start" : "end"}" style="fill:${color}">${label}</text>`;
+    const outerRight = t.outerRead > r.midDeadline;
+    s += vline(t.outerRead, "바깥 기한", "var(--bad)", outerRight);
+    s += vline(r.midDeadline, "가운데 기한", "var(--accent)", !outerRight);
+    const svg = document.getElementById("chart");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = s;
+  }
+
+  function syncTheme() {
+    try { const th = window.parent.document.documentElement.getAttribute("data-theme"); if (th) document.documentElement.setAttribute("data-theme", th); } catch (e) {}
+  }
+  syncTheme();
+  try { new MutationObserver(syncTheme).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); } catch (e) {}
+
+  $("scenario").addEventListener("change", (e) => { applyScenario(e.target.value); render(); });
+  $("preset").addEventListener("change", (e) => { applyPreset(e.target.value); render(); });
+  for (const id of [...fields, "front", "path"]) $(id).addEventListener("input", render);
+  const initial = SCENARIOS[location.hash.slice(1)] ? location.hash.slice(1) : "normal";
+  $("scenario").value = initial;
+  applyScenario(initial);
+  render();
+}
+</script>
+</body>
+</html>
