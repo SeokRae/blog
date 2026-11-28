@@ -66,7 +66,7 @@ tags: [타임아웃, 결제, 아키텍처, 회고]
 .tb-fig .z3{fill:var(--muted);fill-opacity:0.03;}
 .tb-fig figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;}
 </style>
-<svg viewBox="0 32 680 260" role="img" aria-label="세 구간으로 나눈 승인 흐름. 위에서 아래로 외부 구간(사용자, 외부 파트너), 중계 구간(결제창 게이트웨이, 오케스트레이터, 웹훅 서버), 내부 구간(내부 결제 페이지, 내부 승인 서비스)이 있고, 호출은 왼쪽에서 오른쪽으로 진행합니다. 사용자의 결제 요청을 받은 결제창 게이트웨이는 내부 결제 페이지를 띄우고, 인증 결과를 콜백으로 비동기로 받습니다. 그 뒤 결제창 게이트웨이가 read 60초로 오케스트레이터에 승인을 요청합니다. 오케스트레이터는 ① 내부 승인 서비스에서 내부 승인(앞 구간, 최대 20초)을 받은 뒤 ② read 60초로 웹훅 서버를 부르고, 웹훅 서버는 외부 파트너에 조회와 확정을 보냅니다. 결제창 게이트웨이가 timeout이면 내부 승인을 취소하고 외부 파트너에 거절을 통지하고, 웹훅 서버가 실패하면 내부 승인을 보상 취소합니다.">
+<svg viewBox="0 32 680 260" role="img" aria-label="세 구간으로 나눈 승인 흐름. 위에서 아래로 외부 구간(사용자, 외부 파트너), 중계 구간(결제창 게이트웨이, 오케스트레이터, 웹훅 서버), 내부 구간(내부 결제 페이지, 내부 승인 서비스)이 있고, 호출은 왼쪽에서 오른쪽으로 진행합니다. 사용자의 결제 요청을 받은 결제창 게이트웨이는 내부 결제 페이지를 띄우고, 인증 결과를 콜백으로 비동기로 받습니다. 그 뒤 결제창 게이트웨이가 read 42초로 오케스트레이터에 승인을 요청합니다. 오케스트레이터는 ① 내부 승인 서비스에서 내부 승인(앞 구간, 최대 12초)을 받은 뒤 ② read 42초로 웹훅 서버를 부르고, 웹훅 서버는 외부 파트너에 조회와 확정을 보냅니다. 결제창 게이트웨이가 timeout이면 내부 승인을 취소하고 외부 파트너에 거절을 통지하고, 웹훅 서버가 실패하면 내부 승인을 보상 취소합니다.">
 <defs><marker id="tb-ah-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-wh-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker><marker id="tb-rh-a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="rh"/></marker></defs>
 <rect class="z3" x="4" y="40" width="672" height="72" rx="8"/><rect class="z2" x="4" y="114" width="672" height="98" rx="8"/><rect class="z1" x="4" y="214" width="672" height="74" rx="8"/>
 <text class="tb" x="14" y="80">외부 구간</text><text class="tbz" x="14" y="166">중계 구간</text><text class="tb" x="14" y="254">내부 구간</text>
@@ -80,9 +80,9 @@ tags: [타임아웃, 결제, 아키텍처, 회고]
 <line class="a" x1="185" y1="94" x2="185" y2="142" marker-end="url(#tb-ah-a)"/><text class="m" x="191" y="122">결제 요청</text>
 <line class="a" x1="160" y1="180" x2="160" y2="230" marker-end="url(#tb-ah-a)"/><text class="m" x="154" y="210" text-anchor="end">띄움</text>
 <line class="rs" x1="220" y1="232" x2="220" y2="182" marker-end="url(#tb-ah-a)"/><text class="m" x="190" y="204" text-anchor="middle">콜백</text><text class="m" x="190" y="218" text-anchor="middle">(비동기)</text>
-<line class="hl" x1="270" y1="162" x2="317" y2="162" marker-end="url(#tb-rh-a)"/><text class="at" x="293" y="128" text-anchor="middle">승인 요청</text><text class="at" x="293" y="142" text-anchor="middle">read 60초</text>
-<line class="hl" x1="382" y1="180" x2="382" y2="229" marker-end="url(#tb-rh-a)"/><text class="at" x="390" y="204">① 앞 구간</text><text class="at" x="390" y="218">최대 20초</text>
-<line class="hl" x1="444" y1="162" x2="497" y2="162" marker-end="url(#tb-rh-a)"/><text class="at" x="470" y="142" text-anchor="middle">② read 60초</text>
+<line class="hl" x1="270" y1="162" x2="317" y2="162" marker-end="url(#tb-rh-a)"/><text class="at" x="293" y="128" text-anchor="middle">승인 요청</text><text class="at" x="293" y="142" text-anchor="middle">read 42초</text>
+<line class="hl" x1="382" y1="180" x2="382" y2="229" marker-end="url(#tb-rh-a)"/><text class="at" x="390" y="204">① 앞 구간</text><text class="at" x="390" y="218">최대 12초</text>
+<line class="hl" x1="444" y1="162" x2="497" y2="162" marker-end="url(#tb-rh-a)"/><text class="at" x="470" y="142" text-anchor="middle">② read 42초</text>
 <line class="hl" x1="555" y1="144" x2="555" y2="97" marker-end="url(#tb-rh-a)"/><text class="at" x="561" y="122">조회, 확정</text>
 <path class="fa" d="M262,180 L262,250 L318,250" marker-end="url(#tb-wh-a)"/><text class="wl" x="268" y="204">timeout이면</text><text class="wl" x="268" y="218">취소</text>
 <path class="fa" d="M520,180 L520,250 L446,250" marker-end="url(#tb-wh-a)"/><text class="wl" x="526" y="204">실패하면</text><text class="wl" x="526" y="218">보상 취소</text>
@@ -93,7 +93,7 @@ tags: [타임아웃, 결제, 아키텍처, 회고]
 
 같은 오케스트레이터를 거치지만 외부 파트너의 확정을 기다리지 않는 동기 API 경로도 있습니다. 이 글은 결제창 게이트웨이에서 시작해 외부 확정까지 기다리는 경로만 다룹니다.
 
-재설계의 계기는 결과가 어긋난 거래 한 건이었습니다. 웹훅 서버가 외부 파트너 조회를 두 번 timeout으로 실패하고 세 번째에 성공했습니다. 그동안 결제창 게이트웨이가 먼저 기다리기를 멈추고 내부 승인을 취소했습니다. 웹훅 서버는 그 사실을 모른 채 외부 파트너에 승인을 확정했습니다. 결국 내부 승인은 취소, 외부 파트너 쪽 승인은 확정인 상태가 남았습니다.
+재설계의 계기는 결과가 어긋난 거래 한 건이었습니다. 웹훅 서버가 외부 파트너 조회를 세 번 timeout으로 실패하고 네 번째에 성공했습니다. 그동안 결제창 게이트웨이가 먼저 기다리기를 멈추고 내부 승인을 취소했습니다. 웹훅 서버는 그 사실을 모른 채 외부 파트너에 승인을 확정했습니다. 결국 내부 승인은 취소, 외부 파트너 쪽 승인은 확정인 상태가 남았습니다.
 
 timeout은 실패가 아니라 결과를 모르는 상태입니다. 결제창 게이트웨이는 그 상태를 실패로 처리했고, 웹훅 서버의 늦은 성공은 반대 방향으로 끝났습니다.
 
@@ -109,43 +109,43 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 결제창 �
 
 각 timeout은 자기가 요청을 보낸 시각부터 셉니다. 결제창 게이트웨이 read는 결제창 게이트웨이가 오케스트레이터를 부른 순간에 출발합니다. 오케스트레이터 read는 오케스트레이터가 웹훅 서버를 부른 순간에 출발합니다. 그런데 오케스트레이터는 앞 구간을 끝낸 뒤에야 웹훅 서버를 부릅니다. 그래서 결제창 게이트웨이의 시계로 보면 오케스트레이터 read는 "앞 구간 시간 + 오케스트레이터 read"에 끝납니다. 두 값이 같아도, 앞 구간이 조금이라도 걸리면 결제창 게이트웨이가 먼저 끝납니다.
 
-처음에는 이 성질을 보지 못했습니다. 처음 방향은 결제창 게이트웨이의 timeout을 그대로 두고 웹훅 서버를 그 안에 맞추는 것이었습니다. 조회가 오래 걸린 이유가 timeout 값이 아니라 재시도 구조였기 때문입니다. 웹훅 서버는 시도마다 connect와 read를 끝까지 쓴 뒤, 간격 없이 다음 시도로 넘어갔습니다. 그래서 처음 제안은 웹훅 서버 조회를 1회로 줄이고, 오케스트레이터 read를 결제창 게이트웨이 read보다 몇 초 짧게 두는 것이었습니다.
+처음에는 이 성질을 보지 못했습니다. 처음 방향은 결제창 게이트웨이의 timeout을 그대로 두고 웹훅 서버를 그 안에 맞추는 것이었습니다. 조회가 오래 걸린 이유가 timeout 값이 아니라 재시도 구조였기 때문입니다. 웹훅 서버는 시도마다 connect와 read를 끝까지 쓴 뒤, 간격 없이 다음 시도로 넘어갔습니다. 그래서 처음 제안은 웹훅 서버 조회를 2회로 줄이고, 오케스트레이터 read를 결제창 게이트웨이 read보다 몇 초 짧게 두는 것이었습니다.
 
-1차 수정에서 방향이 뒤집혔습니다. 웹훅 서버 조회를 1회로 줄인 변경을 되돌려 조회 3회를 유지했습니다. 대신 결제창 게이트웨이와 오케스트레이터를 웹훅 서버의 최악 시간에 맞춰 늘렸습니다. 오케스트레이터 read를 결제창 게이트웨이 read보다 짧게 두려던 계획도 결제창 게이트웨이와 같은 값으로 바꿨습니다.
+1차 수정에서 방향이 뒤집혔습니다. 웹훅 서버 조회를 2회로 줄인 변경을 되돌려 조회 4회를 유지했습니다. 대신 결제창 게이트웨이와 오케스트레이터를 웹훅 서버의 최악 시간에 맞춰 늘렸습니다. 오케스트레이터 read를 결제창 게이트웨이 read보다 짧게 두려던 계획도 결제창 게이트웨이와 같은 값으로 바꿨습니다.
 
-1차 수정의 값은 결제창 게이트웨이 read 44초, 오케스트레이터 read 44초였습니다. 비교 대상인 웹훅 서버 확정 최악은 40초였습니다. 외부 호출 한 번의 최대 시간(connect 2초 + read 6초 = 8초)에 호출 횟수(조회 3회, 확정 1회, 재조회 1회)를 곱한 값입니다.
+1차 수정의 값은 결제창 게이트웨이 read 33초, 오케스트레이터 read 33초였습니다. 비교 대상인 웹훅 서버 확정 최악은 30초였습니다. 외부 호출 한 번의 최대 시간(connect 1초 + read 4초 = 5초)에 호출 횟수(조회 4회, 확정 1회, 재조회 1회)를 곱한 값입니다.
 
-다음 날 코드 리뷰에서 1차 수정의 누락이 드러났습니다. 1차 수정은 결제창 게이트웨이 read를 웹훅 서버 확정 최악에 맞췄습니다. 그런데 결제창 게이트웨이가 기다리는 시간은 웹훅 서버의 시간만이 아니었습니다. 오케스트레이터의 처리 시간은 앞 구간 시간에 웹훅 서버 대기 시간을 더한 값입니다. 그래서 앞 구간이 4초(결제창 게이트웨이 read 44초 − 웹훅 서버 확정 최악 40초)만 넘어도, 확정 경로에서 결제창 게이트웨이가 먼저 끊고 사건과 같은 상태(내부 취소, 외부 승인)를 남길 수 있었습니다. 1차 수정의 값은 운영에 반영되기 전에 최종 결정의 값으로 대체됐습니다.
+다음 날 코드 리뷰에서 1차 수정의 누락이 드러났습니다. 1차 수정은 결제창 게이트웨이 read를 웹훅 서버 확정 최악에 맞췄습니다. 그런데 결제창 게이트웨이가 기다리는 시간은 웹훅 서버의 시간만이 아니었습니다. 오케스트레이터의 처리 시간은 앞 구간 시간에 웹훅 서버 대기 시간을 더한 값입니다. 그래서 앞 구간이 3초(결제창 게이트웨이 read 33초 − 웹훅 서버 확정 최악 30초)만 넘어도, 확정 경로에서 결제창 게이트웨이가 먼저 끊고 사건과 같은 상태(내부 취소, 외부 승인)를 남길 수 있었습니다. 1차 수정의 값은 운영에 반영되기 전에 최종 결정의 값으로 대체됐습니다.
 
 <figure class="tb-fig">
-<svg viewBox="0 0 680 320" role="img" aria-label="위: 결제창 게이트웨이 read는 결제창 게이트웨이가 오케스트레이터를 부른 0초에 출발하고, 오케스트레이터 read는 오케스트레이터가 앞 구간 5초를 끝내고 웹훅 서버를 부른 5초에 출발합니다. 아래: 같은 44초라도 결제창 게이트웨이 read는 44초에, 오케스트레이터 read는 49초에 끝납니다. 웹훅 서버 확정 최악 40초는 45초에 끝나서 결제창 게이트웨이가 44초에 먼저 끊습니다.">
+<svg viewBox="0 0 680 320" role="img" aria-label="위: 결제창 게이트웨이 read는 결제창 게이트웨이가 오케스트레이터를 부른 0초에 출발하고, 오케스트레이터 read는 오케스트레이터가 앞 구간 4초를 끝내고 웹훅 서버를 부른 4초에 출발합니다. 아래: 같은 33초라도 결제창 게이트웨이 read는 33초에, 오케스트레이터 read는 37초에 끝납니다. 웹훅 서버 확정 최악 30초는 34초에 끝나서 결제창 게이트웨이가 33초에 먼저 끊습니다.">
 <defs><marker id="tb-ah-b" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-wh-b" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker><marker id="tb-rh-b" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="rh"/></marker></defs>
 <rect class="bk" x="84" y="46" width="112" height="32" rx="6"/><text class="tb" x="140" y="66.5" text-anchor="middle">결제창 게이트웨이</text>
 <rect class="bk" x="262" y="46" width="116" height="32" rx="6"/><text class="tb" x="320" y="66.5" text-anchor="middle">오케스트레이터</text>
 <rect class="b" x="440" y="10" width="118" height="30" rx="6"/><text class="t" x="499" y="29.5" text-anchor="middle">내부 승인 서비스</text>
 <rect class="bk" x="440" y="84" width="100" height="30" rx="6"/><text class="tb" x="490" y="103.5" text-anchor="middle">웹훅 서버</text>
 <line class="hl" x1="196" y1="62" x2="259" y2="62" marker-end="url(#tb-rh-b)"/><text class="m" x="228" y="38" text-anchor="middle">결제창 게이트웨이 read</text><text class="at" x="228" y="96" text-anchor="middle">0초에 출발</text>
-<path class="a" d="M378,55 L410,55 L410,25 L438,25" marker-end="url(#tb-ah-b)"/><text class="m" x="566" y="29">① 앞 구간 5초</text>
-<path class="hl" d="M378,69 L410,69 L410,99 L437,99" marker-end="url(#tb-rh-b)"/><text class="m" x="548" y="95">② 오케스트레이터 read</text><text class="at" x="548" y="111">5초에 출발</text>
+<path class="a" d="M378,55 L410,55 L410,25 L438,25" marker-end="url(#tb-ah-b)"/><text class="m" x="566" y="29">① 앞 구간 4초</text>
+<path class="hl" d="M378,69 L410,69 L410,99 L437,99" marker-end="url(#tb-rh-b)"/><text class="m" x="548" y="95">② 오케스트레이터 read</text><text class="at" x="548" y="111">4초에 출발</text>
 <line class="sep" x1="10" y1="114" x2="670" y2="114"/>
-<line class="gl" x1="118" y1="154" x2="118" y2="288"/><text class="m" x="118" y="308" text-anchor="middle">0초</text><line class="gl" x1="218" y1="154" x2="218" y2="288"/><text class="m" x="218" y="308" text-anchor="middle">10초</text><line class="gl" x1="318" y1="154" x2="318" y2="288"/><text class="m" x="318" y="308" text-anchor="middle">20초</text><line class="gl" x1="418" y1="154" x2="418" y2="288"/><text class="m" x="418" y="308" text-anchor="middle">30초</text><line class="gl" x1="518" y1="154" x2="518" y2="288"/><text class="m" x="518" y="308" text-anchor="middle">40초</text><line class="gl" x1="618" y1="154" x2="618" y2="288"/><text class="m" x="618" y="308" text-anchor="middle">50초</text>
+<line class="gl" x1="118" y1="154" x2="118" y2="288"/><text class="m" x="118" y="308" text-anchor="middle">0초</text><line class="gl" x1="238" y1="154" x2="238" y2="288"/><text class="m" x="238" y="308" text-anchor="middle">10초</text><line class="gl" x1="358" y1="154" x2="358" y2="288"/><text class="m" x="358" y="308" text-anchor="middle">20초</text><line class="gl" x1="478" y1="154" x2="478" y2="288"/><text class="m" x="478" y="308" text-anchor="middle">30초</text><line class="gl" x1="598" y1="154" x2="598" y2="288"/><text class="m" x="598" y="308" text-anchor="middle">40초</text>
 <text class="tb" x="10" y="180">결제창 게이트웨이</text><text class="tb" x="10" y="225">오케스트레이터</text><text class="tb" x="10" y="270">웹훅 서버</text>
-<rect class="win" x="118" y="164" width="440" height="22" rx="3"/><text class="t" x="124" y="180">결제창 게이트웨이 read 44초</text>
-<rect class="work" x="118" y="209" width="50" height="22" rx="3"/><text class="t" x="123" y="225">앞 구간</text>
-<rect class="win" x="168" y="209" width="440" height="22" rx="3"/><text class="t" x="174" y="225">오케스트레이터 read 44초</text>
-<rect class="work" x="168" y="254" width="400" height="22" rx="3"/><text class="t" x="174" y="270">웹훅 서버 확정 최악 40초</text>
-<rect class="over" x="558" y="254" width="10" height="22"/>
-<line class="dw" x1="558" y1="150" x2="558" y2="290"/><text class="wt" x="554" y="132" text-anchor="end">결제창 게이트웨이 기한 44초</text>
-<line class="da" x1="608" y1="150" x2="608" y2="290"/><text class="at" x="604" y="147" text-anchor="end">오케스트레이터 기한 49초</text>
+<rect class="win" x="118" y="164" width="396" height="22" rx="3"/><text class="t" x="124" y="180">결제창 게이트웨이 read 33초</text>
+<rect class="work" x="118" y="209" width="48" height="22" rx="3"/><text class="t" x="123" y="225">앞 구간</text>
+<rect class="win" x="166" y="209" width="396" height="22" rx="3"/><text class="t" x="172" y="225">오케스트레이터 read 33초</text>
+<rect class="work" x="166" y="254" width="360" height="22" rx="3"/><text class="t" x="172" y="270">웹훅 서버 확정 최악 30초</text>
+<rect class="over" x="514" y="254" width="12" height="22"/>
+<line class="dw" x1="514" y1="150" x2="514" y2="290"/><text class="wt" x="510" y="132" text-anchor="end">결제창 게이트웨이 기한 33초</text>
+<line class="da" x1="562" y1="150" x2="562" y2="290"/><text class="at" x="558" y="147" text-anchor="end">오케스트레이터 기한 37초</text>
 </svg>
-<figcaption>1차 수정 값(결제창 게이트웨이 read 44초, 오케스트레이터 read 44초, 웹훅 서버 확정 최악 40초)에서 앞 구간이 5초 걸린 경우. 위는 두 timeout이 시간을 세기 시작하는 간선이고, 아래는 같은 시간축에 놓은 두 timeout입니다. 오케스트레이터 read는 앞 구간 뒤에 출발해 49초에 끝나고, 웹훅 서버가 45초에 끝나기 전에 결제창 게이트웨이가 44초에 먼저 끊습니다.</figcaption>
+<figcaption>1차 수정 값(결제창 게이트웨이 read 33초, 오케스트레이터 read 33초, 웹훅 서버 확정 최악 30초)에서 앞 구간이 4초 걸린 경우. 위는 두 timeout이 시간을 세기 시작하는 간선이고, 아래는 같은 시간축에 놓은 두 timeout입니다. 오케스트레이터 read는 앞 구간 뒤에 출발해 37초에 끝나고, 웹훅 서버가 34초에 끝나기 전에 결제창 게이트웨이가 33초에 먼저 끊습니다.</figcaption>
 </figure>
 
 이 누락에서 배운 것은 비교의 시작점입니다. 1차 수정은 결제창 게이트웨이 read와 웹훅 서버 확정 최악을 나란히 놓고 비교했습니다. 하지만 두 값은 서로 다른 시각에 출발하는 시계였습니다. 비교하려면 먼저 시작점을 결제창 게이트웨이의 시계로 맞춰야 했습니다. 시작점을 맞추면 최종 결정의 첫 규칙이 나옵니다.
 
 > **규칙 1.** 결제창 게이트웨이 read > 앞 구간 최대 + 오케스트레이터에서 웹훅 서버로의 연결 + 웹훅 서버 확정 최악 + 여유
 
-연결(재구성 4초)과 여유(재구성 2초)는 안전분으로 넣은 값입니다. 이 조건이 맞아야 확정 경로에서 결제창 게이트웨이가 먼저 끊지 않습니다.
+연결(재구성 2초)과 여유(재구성 1초)는 안전분으로 넣은 값입니다. 이 조건이 맞아야 확정 경로에서 결제창 게이트웨이가 먼저 끊지 않습니다.
 
 <figure class="timeout-budget-embed">
 <style>
@@ -154,10 +154,10 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 결제창 �
 .timeout-budget-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;}
 </style>
 <iframe src="{{ '/assets/flowcast/timeout-budget-simulator.html' | relative_url }}" title="중첩 호출의 timeout 값에 따라 어느 층이 먼저 끊고 최종 상태가 어떻게 남는지 계산하는 시뮬레이터" loading="lazy" style="display:block;width:100%;height:860px;border:0;"></iframe>
-<figcaption>timeout 시뮬레이터. 값은 모두 재구성 값입니다. 층별 기한을 세로선으로, 바깥이 끊은 뒤에도 도는 작업을 빗금으로 표시합니다.</figcaption>
+<figcaption>timeout 시뮬레이터. 값은 모두 재구성 값입니다. 층별 기한을 세로선으로, 결제창 게이트웨이가 끊은 뒤에도 도는 작업을 빗금으로 표시합니다.</figcaption>
 </figure>
 
-시뮬레이터에서 이 차이를 직접 볼 수 있습니다. 「대표 경우」에서 「1차 수정, 확정 최악」을 고르고 「앞 구간」 슬라이더를 4초에 두면, 먼저 끊는 층이 없고 자금 판정은 "일치"입니다. 앞 구간을 5초로 올리면 결제창 게이트웨이가 먼저 끊습니다. 자금 판정은 "어긋남 (내부 취소, 외부 승인)"으로 바뀝니다. 1초 차이로 사건과 같은 모양이 다시 나옵니다.
+시뮬레이터에서 이 차이를 직접 볼 수 있습니다. 「대표 경우」에서 「1차 수정, 확정 최악」을 고르고 「앞 구간」 슬라이더를 3초에 두면, 먼저 끊는 층이 없고 자금 판정은 "일치"입니다. 앞 구간을 4초로 올리면 결제창 게이트웨이가 먼저 끊습니다. 자금 판정은 "어긋남 (내부 취소, 외부 승인)"으로 바뀝니다. 1초 차이로 사건과 같은 모양이 다시 나옵니다.
 
 ## 누가 먼저 끊는가
 
@@ -212,14 +212,14 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 결제창 �
 <figcaption>웹훅 서버가 오래 걸리다 실패하는 같은 경로에서, 먼저 끊는 층만 다른 두 설계입니다. 주황 점선은 취소와 실패 쪽 동작, 파랑 실선은 성공 응답입니다. 결제창 게이트웨이가 끊으면 사용자 응답과 내부 승인이 같은 방향으로 끝나고, 오케스트레이터가 끊으면 사용자는 성공을 받는데 내부 승인은 취소됩니다.</figcaption>
 </figure>
 
-시뮬레이터의 「대표 경우」에서 「오케스트레이터 read만 줄임, 조회가 모두 timeout」을 고르면 이 경우가 나옵니다. 결제창 게이트웨이 read는 60초, 오케스트레이터 read는 15초입니다. 먼저 끊는 층은 오케스트레이터이고, 사용자 응답은 "성공 + 미확인", 내부 승인은 취소로 남습니다. 자금 판정은 "자금은 맞음, 외부 보류 남음"이라 이 줄만 보면 문제가 없어 보입니다. 어긋남은 응답 판정 줄에 "어긋남 (사용자 응답 성공, 내부 취소)"로 따로 드러납니다.
+시뮬레이터의 「대표 경우」에서 「오케스트레이터 read만 줄임, 조회가 모두 timeout」을 고르면 이 경우가 나옵니다. 결제창 게이트웨이 read는 42초, 오케스트레이터 read는 10초입니다. 먼저 끊는 층은 오케스트레이터이고, 사용자 응답은 "성공 + 미확인", 내부 승인은 취소로 남습니다. 자금 판정은 "자금은 맞음, 외부 보류 남음"이라 이 줄만 보면 문제가 없어 보입니다. 어긋남은 응답 판정 줄에 "어긋남 (사용자 응답 성공, 내부 취소)"로 따로 드러납니다.
 
 이 안을 버리면서 놀란 점이 하나 있습니다. 사건 당일 처음 낸 재발 방지 제안이 바로 이 모양이었습니다. 오케스트레이터 read를 결제창 게이트웨이 read보다 몇 초 짧게 두자는 제안이었습니다. 후속 동작의 방향으로 따져 보니, 처음의 직관이 기각할 안과 같았던 셈입니다.
 
 다만 이 기준은 실패 경로에만 답합니다. 웹훅 서버가 늦게 성공하는 경로에서는 방향을 맞춰도 어긋납니다. 결제창 게이트웨이가 끊고 내부 승인을 취소한 뒤에 외부 승인이 확정되기 때문입니다. 그 경로는 규칙 1이 막습니다. 규칙 1은 확정 경로에서 결제창 게이트웨이가 끊지 않게 하고, 규칙 2는 그래도 끊긴다면 끊는 층이 결제창 게이트웨이가 되게 합니다. 두 규칙은 서로 다른 경로를 맡습니다.
 
 <figure class="tb-fig">
-<svg viewBox="0 0 680 432" role="img" aria-label="위: 웹훅 서버가 늦게 성공하는 경로에서 규칙 1은 결제창 게이트웨이 read 60초가 앞 구간 최대 20초, 연결 4초, 웹훅 서버 확정 최악 32초, 여유 2초의 합 58초보다 크게 해 결제창 게이트웨이가 끊지 않게 합니다. 아래: 웹훅 서버가 늦게 실패하는 경로에서 규칙 2는 오케스트레이터 read를 결제창 게이트웨이 read 이상으로 둬 결제창 게이트웨이가 먼저 끊고, 결제창 게이트웨이의 내부 승인 취소와 웹훅 서버의 보상 취소가 같은 방향이 되게 합니다.">
+<svg viewBox="0 0 680 432" role="img" aria-label="위: 웹훅 서버가 늦게 성공하는 경로에서 규칙 1은 결제창 게이트웨이 read 42초가 앞 구간 최대 12초, 연결 2초, 웹훅 서버 확정 최악 25초, 여유 1초의 합 40초보다 크게 해 결제창 게이트웨이가 끊지 않게 합니다. 아래: 웹훅 서버가 늦게 실패하는 경로에서 규칙 2는 오케스트레이터 read를 결제창 게이트웨이 read 이상으로 둬 결제창 게이트웨이가 먼저 끊고, 결제창 게이트웨이의 내부 승인 취소와 웹훅 서버의 보상 취소가 같은 방향이 되게 합니다.">
 <defs><marker id="tb-ah-d" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="tb-wh-d" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wh"/></marker><marker id="tb-rh-d" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="rh"/></marker></defs>
 <rect class="pn" x="4" y="4" width="672" height="206" rx="8"/><text class="tb" x="16" y="26">웹훅 서버가 늦게 성공하는 경로</text>
 <rect class="b" x="8" y="90" width="60" height="34" rx="6"/><text class="t" x="38" y="111.5" text-anchor="middle">사용자</text>
@@ -229,11 +229,11 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 결제창 �
 <rect class="bk" x="430" y="144" width="96" height="34" rx="6"/><text class="tb" x="478" y="165.5" text-anchor="middle">웹훅 서버</text>
 <line class="a" x1="68" y1="101" x2="88" y2="101" marker-end="url(#tb-ah-d)"/>
 <rect class="b" x="576" y="144" width="96" height="34" rx="6"/><text class="t" x="624" y="165.5" text-anchor="middle">외부 파트너</text>
-<line class="hl" x1="204" y1="101" x2="259" y2="101" marker-end="url(#tb-rh-d)"/><text class="at" x="230" y="84" text-anchor="middle">결제창 게이트웨이 read 60</text>
-<path class="hl" d="M320,90 L320,64 L421,64" marker-end="url(#tb-rh-d)"/><text class="at" x="328" y="82">① 최대 20</text>
-<path class="hl" d="M320,124 L320,161 L427,161" marker-end="url(#tb-rh-d)"/><text class="at" x="328" y="152">② 연결 4</text>
-<line class="hl" x1="526" y1="161" x2="573" y2="161" marker-end="url(#tb-rh-d)"/><text class="at" x="550" y="196" text-anchor="middle">확정 최악 32</text>
-<text class="t" x="430" y="26">규칙 1: 60 &gt; 20 + 4 + 32 + 여유 2 = 58</text>
+<line class="hl" x1="204" y1="101" x2="259" y2="101" marker-end="url(#tb-rh-d)"/><text class="at" x="230" y="84" text-anchor="middle">결제창 게이트웨이 read 42</text>
+<path class="hl" d="M320,90 L320,64 L421,64" marker-end="url(#tb-rh-d)"/><text class="at" x="328" y="82">① 최대 12</text>
+<path class="hl" d="M320,124 L320,161 L427,161" marker-end="url(#tb-rh-d)"/><text class="at" x="328" y="152">② 연결 2</text>
+<line class="hl" x1="526" y1="161" x2="573" y2="161" marker-end="url(#tb-rh-d)"/><text class="at" x="550" y="196" text-anchor="middle">확정 최악 25</text>
+<text class="t" x="430" y="26">규칙 1: 42 &gt; 12 + 2 + 25 + 여유 1 = 40</text>
 <text class="okt" x="90" y="184">결제창 게이트웨이가 끊지 않음</text><text class="m" x="90" y="200">외부 승인, 내부 승인</text>
 <rect class="pn" x="4" y="222" width="672" height="206" rx="8"/><text class="tb" x="16" y="244">웹훅 서버가 늦게 실패하는 경로</text>
 <rect class="b" x="8" y="308" width="60" height="34" rx="6"/><text class="t" x="38" y="329.5" text-anchor="middle">사용자</text>
@@ -243,12 +243,12 @@ timeout은 실패가 아니라 결과를 모르는 상태입니다. 결제창 �
 <rect class="bk" x="430" y="362" width="96" height="34" rx="6"/><text class="tb" x="478" y="383.5" text-anchor="middle">웹훅 서버</text>
 <line class="a" x1="68" y1="319" x2="88" y2="319" marker-end="url(#tb-ah-d)"/>
 <rect class="b" x="576" y="362" width="96" height="34" rx="6"/><text class="t" x="624" y="383.5" text-anchor="middle">외부 파트너</text>
-<line class="hl" x1="204" y1="319" x2="259" y2="319" marker-end="url(#tb-rh-d)"/><text class="at" x="230" y="302" text-anchor="middle">결제창 게이트웨이 read 60</text>
+<line class="hl" x1="204" y1="319" x2="259" y2="319" marker-end="url(#tb-rh-d)"/><text class="at" x="230" y="302" text-anchor="middle">결제창 게이트웨이 read 42</text>
 <line class="cut" x1="224" y1="313" x2="236" y2="325"/><line class="cut" x1="224" y1="325" x2="236" y2="313"/>
 <path class="a" d="M320,308 L320,282 L422,282" marker-end="url(#tb-ah-d)"/>
-<path class="hl" d="M320,342 L320,379 L427,379" marker-end="url(#tb-rh-d)"/><text class="at" x="312" y="370" text-anchor="end">② 오케스트레이터 read 60</text>
+<path class="hl" d="M320,342 L320,379 L427,379" marker-end="url(#tb-rh-d)"/><text class="at" x="312" y="370" text-anchor="end">② 오케스트레이터 read 42</text>
 <line class="a" x1="526" y1="379" x2="574" y2="379" marker-end="url(#tb-ah-d)"/><text class="wl" x="550" y="414" text-anchor="middle">조회 실패</text>
-<text class="t" x="430" y="244">규칙 2: ② 60 ≥ 결제창 게이트웨이 read 60</text>
+<text class="t" x="430" y="244">규칙 2: ② 42 ≥ 결제창 게이트웨이 read 42</text>
 <path class="fa" d="M147,308 L147,268 L422,268" marker-end="url(#tb-wh-d)"/><text class="wl" x="160" y="262">결제창 게이트웨이가 먼저 끊고 내부 승인 취소</text>
 <path class="fa" d="M492,360 L492,294" marker-end="url(#tb-wh-d)"/><text class="wl" x="508" y="332">보상 취소</text>
 <text class="okt" x="90" y="402">두 취소가 같은 방향</text><text class="m" x="90" y="418">최종 상태가 어긋나지 않음</text>
@@ -270,35 +270,35 @@ gRPC 문서도 일부 구현이 들어온 기한을 나가는 호출에 자동�
 
 기한을 전달해도 멈춘 순간의 상태를 무엇으로 볼지는 따로 정해야 합니다. 이 결론은 제 해석이고, 공개 자료가 이렇게 말하지는 않습니다.
 
-상수로 버티려면 전제가 필요했습니다. 앞 구간 최대(재구성 20초)와 웹훅 서버 최대를 값으로 고정했습니다. 두 값 모두 실측한 값이 아니라 전제로 정한 값입니다. 앞 구간 최대는 오케스트레이터가 앞 구간에 거는 read timeout과 같은 값입니다. 처음 목표였던 결제창 게이트웨이 read 50초는 두 최대의 합(재구성 52초)보다 작아 성립하지 않았습니다. 그래서 결제창 게이트웨이와 오케스트레이터를 늘리는 쪽으로 갔습니다.
+상수로 버티려면 전제가 필요했습니다. 앞 구간 최대(재구성 12초)와 웹훅 서버 최대를 값으로 고정했습니다. 두 값 모두 실측한 값이 아니라 전제로 정한 값입니다. 앞 구간 최대는 오케스트레이터가 앞 구간에 거는 read timeout과 같은 값입니다. 처음 목표였던 결제창 게이트웨이 read 35초는 두 최대의 합(재구성 37초)보다 작아 성립하지 않았습니다. 그래서 결제창 게이트웨이와 오케스트레이터를 늘리는 쪽으로 갔습니다.
 
-검토한 안은 결제창 게이트웨이를 얼마나 늘리고 웹훅 서버를 얼마나 깎을지의 조합이었습니다. 판단 기준은 "감당하는 앞 구간"이고, 결제창 게이트웨이 read에서 연결 4초, 웹훅 서버 확정 최악, 여유 2초를 뺀 값입니다. 이 값이 앞 구간 최대 20초를 덮어야 규칙 1이 맞습니다.
+검토한 안은 결제창 게이트웨이를 얼마나 늘리고 웹훅 서버를 얼마나 깎을지의 조합이었습니다. 판단 기준은 "감당하는 앞 구간"이고, 결제창 게이트웨이 read에서 연결 2초, 웹훅 서버 확정 최악, 여유 1초를 뺀 값입니다. 이 값이 앞 구간 최대 12초를 덮어야 규칙 1이 맞습니다.
 
 | 안 | 결제창 게이트웨이 read, 오케스트레이터 read | 웹훅 서버 조회 횟수, 외부 호출 1회 | 웹훅 서버 확정 최악 | 감당하는 앞 구간 | 판단 |
 |---|---|---|---|---|---|
-| 1차 수정 | 44, 44 | 3회, 8초 | 40초 | 없음 | 규칙 1 위반 |
-| P1 | 44, 44 | 2회, 8초 | 32초 | 6초 | 전제(20초)에 못 미침 |
-| P2 | 50, 50 | 3회, 7초 | 35초 | 9초 | 전제에 못 미침 |
-| P3 | 54, 54 | 3회, 8초 | 40초 | 8초 | 전제에 못 미침 |
-| **안 1** | **60, 60** | **2회, 8초** | **32초** | **22초** | **채택** |
-| 안 2 | 68, 68 | 3회, 8초 | 40초 | 22초 | 전제를 덮지만 사용자 대기와 스레드 점유가 8초 더 김 |
+| 1차 수정 | 33, 33 | 4회, 5초 | 30초 | 없음 | 규칙 1 위반 |
+| P1 | 33, 33 | 3회, 5초 | 25초 | 5초 | 전제(12초)에 못 미침 |
+| P2 | 38, 38 | 4회, 4초 | 24초 | 11초 | 전제에 못 미침 |
+| P3 | 40, 40 | 4회, 5초 | 30초 | 7초 | 전제에 못 미침 |
+| **안 1** | **42, 42** | **3회, 5초** | **25초** | **14초** | **채택** |
+| 안 2 | 48, 48 | 4회, 5초 | 30초 | 15초 | 전제를 덮지만 사용자 대기와 스레드 점유가 6초 더 김 |
 
-P1부터 P3까지는 결제창 게이트웨이를 덜 늘리고 웹훅 서버를 깎는 조합이었습니다. 웹훅 서버 재시도를 하나 줄이는 방법(P1)과 외부 호출 1회의 read를 줄이는 방법(P2)을 모두 예산 항목으로 다뤘습니다. 셋 다 앞 구간 전제에 못 미쳤습니다. 안 2는 전제를 덮었지만 결제창 게이트웨이가 8초 더 길었습니다. 그래서 안 1을 골랐습니다. 결제창 게이트웨이 read와 오케스트레이터 read를 60초로 늘리고, 웹훅 서버 조회를 3회에서 2회로 줄인 안입니다.
+P1부터 P3까지는 결제창 게이트웨이를 덜 늘리고 웹훅 서버를 깎는 조합이었습니다. 웹훅 서버 재시도를 하나 줄이는 방법(P1)과 외부 호출 1회의 read를 줄이는 방법(P2)을 모두 예산 항목으로 다뤘습니다. 셋 다 앞 구간 전제에 못 미쳤습니다. 안 2는 전제를 덮었지만 결제창 게이트웨이가 6초 더 길었습니다. 그래서 안 1을 골랐습니다. 결제창 게이트웨이 read와 오케스트레이터 read를 42초로 늘리고, 웹훅 서버 조회를 4회에서 3회로 줄인 안입니다.
 
 재시도 횟수는 이 과정 내내 두 역할 사이에 놓여 있었습니다. 재시도는 외부가 잠깐 늦을 때 회복할 기회입니다. 동시에 재시도 하나하나가 예산 항목입니다.
 
-처음 방향은 조회를 1회로 줄였고, 1차 수정은 3회로 되돌렸고, 최종 결정은 2회로 줄였습니다. 사건 때는 세 번째 조회가 성공했습니다. 조회가 줄면 늦은 성공이 보상 취소로 바뀌어 어긋남은 줄지만, 결제 실패는 늘 수 있습니다. 사건 당시의 패턴에 새 재시도 수를 넣으면 결과가 어떻게 됐을지는 계산하지 않았습니다.
+처음 방향은 조회를 2회로 줄였고, 1차 수정은 4회로 되돌렸고, 최종 결정은 3회로 줄였습니다. 사건 때는 네 번째 조회가 성공했습니다. 조회가 줄면 늦은 성공이 보상 취소로 바뀌어 어긋남은 줄지만, 결제 실패는 늘 수 있습니다. 사건 당시의 패턴에 새 재시도 수를 넣으면 결과가 어떻게 됐을지는 계산하지 않았습니다.
 
 안 1에는 그 밖의 비용도 있었습니다.
 
-- **사용자 최악 대기가 길어집니다.** 결제창 게이트웨이가 timeout으로 끝나면 내부 승인 취소와 거절 통지가 이어집니다. 결제창 게이트웨이 read에 두 호출의 timeout(각 재구성 20초)을 더하면 재구성 값으로 60 + 20 + 20 = 100초입니다.
+- **사용자 최악 대기가 길어집니다.** 결제창 게이트웨이가 timeout으로 끝나면 내부 승인 취소와 거절 통지가 이어집니다. 결제창 게이트웨이 read에 두 호출의 timeout(각 재구성 12초)을 더하면 재구성 값으로 42 + 12 + 12 = 66초입니다.
 - **세 서버를 같은 날 함께 반영해야 합니다.** 웹훅 서버만 빠지면 예산을 넘고, 오케스트레이터만 빠지면 규칙 2가 깨집니다.
 
 그래서 긴 timeout의 적용 범위는 좁혔습니다. 결제창 게이트웨이의 긴 값은 외부 파트너의 확정을 기다리는 거래의 승인 호출에만 걸었습니다. 다른 거래는 짧은 값을 그대로 썼습니다. 내부 승인 취소와 거절 통지 호출도 짧은 값으로 되돌렸습니다.
 
 상수는 경로 하나의 최악을 담는 그릇입니다. 그래서 상수가 담지 못하는 경로는 남은 한계로 적어 두었습니다.
 
-- **앞 구간을 두 번 부르는 경로**(정기결제 계열)는 예산을 넘습니다. 시뮬레이터의 「대표 경우」에서 「안 1, 앞 구간 2회 (19초 × 2)」를 고르면, 안 1의 값에서도 결제창 게이트웨이가 먼저 끊습니다. 자금 판정은 "어긋남 (내부 취소, 외부 승인)"입니다.
+- **앞 구간을 두 번 부르는 경로**(정기결제 계열)는 예산을 넘습니다. 시뮬레이터의 「대표 경우」에서 「안 1, 앞 구간 2회 (12초 × 2)」를 고르면, 안 1의 값에서도 결제창 게이트웨이가 먼저 끊습니다. 자금 판정은 "어긋남 (내부 취소, 외부 승인)"입니다.
 - **외부 호출 한 번이 connect + read 합보다 길어질 수 있습니다.** 웹훅 서버가 쓰는 JDK HTTP 클라이언트의 문서는 read timeout을 요청 전체의 상한으로 정하지 않고, 읽을 데이터가 생기기 전까지 기다리는 한도로 정합니다.[^jdk] 사건 때 관측된 초과는 한 번이고, 그 초과가 이 때문인지와 어느 단계가 시간을 썼는지는 확인하지 않았습니다.
 - **결제창 게이트웨이보다 앞에 있는 웹 서버 층의 timeout**이 새 결제창 게이트웨이 read보다 짧을 수 있습니다. 저장소에 있는 설정 사본은 더 짧은 값이었습니다. 운영 값과, 긴 응답이 이 층에서 끊기지 않는지는 확인하지 않았습니다.
 

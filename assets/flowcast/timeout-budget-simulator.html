@@ -43,7 +43,7 @@ td:first-child{color:var(--muted);width:9em;white-space:nowrap;}
   <label>조회 최대 <input id="attempts" type="number" min="1" max="5" step="1"></label>
 </div>
 <div class="row">
-  <label>앞 구간 <input id="front" type="range" min="0.5" max="20" step="0.5"> <span id="frontVal"></span>초</label>
+  <label>앞 구간 <input id="front" type="range" min="0.5" max="12" step="0.5"> <span id="frontVal"></span>초</label>
   <label>앞 구간 횟수 <select id="path"><option value="1">1회</option><option value="2">2회</option></select></label>
 </div>
 <div class="budget" id="budget"></div>
@@ -57,40 +57,40 @@ td:first-child{color:var(--muted);width:9em;white-space:nowrap;}
 </div>
 <table id="readout"></table>
 <script>
-const FRONT_MAX = 20;
-const LINK = 4;
-const MARGIN = 2;
+const FRONT_MAX = 12;
+const LINK = 2;
+const MARGIN = 1;
 const OP = 0.5;
 const OK = (sec) => ({ ok: true, sec });
 const TIMEOUT = { ok: false };
 
 const PRESETS = {
-  incident: { label: "사건 당시 값 (20, 20, 조회 3회)", outerRead: 20, middleRead: 20, innerConnect: 4, innerRead: 10, attempts: 3 },
-  first: { label: "1차 수정 (44, 44, 조회 3회)", outerRead: 44, middleRead: 44, innerConnect: 2, innerRead: 6, attempts: 3 },
-  final: { label: "안 1 (60, 60, 조회 2회)", outerRead: 60, middleRead: 60, innerConnect: 2, innerRead: 6, attempts: 2 },
-  middleOnly: { label: "오케스트레이터 read만 줄인 안 (60, 15, 조회 2회)", outerRead: 60, middleRead: 15, innerConnect: 2, innerRead: 6, attempts: 2 },
+  incident: { label: "사건 당시 값 (15, 15, 조회 4회)", outerRead: 15, middleRead: 15, innerConnect: 2, innerRead: 5, attempts: 4 },
+  first: { label: "1차 수정 (33, 33, 조회 4회)", outerRead: 33, middleRead: 33, innerConnect: 1, innerRead: 4, attempts: 4 },
+  final: { label: "안 1 (42, 42, 조회 3회)", outerRead: 42, middleRead: 42, innerConnect: 1, innerRead: 4, attempts: 3 },
+  middleOnly: { label: "오케스트레이터 read만 줄인 안 (42, 10, 조회 3회)", outerRead: 42, middleRead: 10, innerConnect: 1, innerRead: 4, attempts: 3 },
 };
 
 function baseCalls() {
   return { retrieve: [OK(1)], confirm: { ok: true, sec: 1, applyAfter: 1 }, recheck: OK(1), decline: { retrieve: [OK(1)], postSec: 1 }, overrun: 0 };
 }
-const SLOW = () => ({ retrieve: [TIMEOUT, OK(8)], confirm: { ok: false, applyAfter: 4 }, recheck: OK(8), decline: { retrieve: [OK(1)], postSec: 1 }, overrun: 0 });
+const SLOW = () => ({ retrieve: [TIMEOUT, OK(5)], confirm: { ok: false, applyAfter: 2 }, recheck: OK(5), decline: { retrieve: [OK(1)], postSec: 1 }, overrun: 0 });
+const WORST = (n) => ({ ...SLOW(), retrieve: [...Array(n - 1).fill(TIMEOUT), OK(5)] });
 
 const SCENARIOS = {
   normal: { label: "정상", preset: "final", front: 1, path: 1, calls: baseCalls },
-  worst: { label: "안 1, 확정 최악 (앞 구간 20초)", preset: "final", front: 20, path: 1, calls: SLOW },
-  firstFix: { label: "1차 수정, 확정 최악", preset: "first", front: 4, path: 1,
-    calls: () => ({ ...SLOW(), retrieve: [TIMEOUT, TIMEOUT, OK(8)] }) },
-  lateConfirm: { label: "1차 수정, 늦은 확정이 거절보다 먼저", preset: "first", front: 20, path: 1, calls: SLOW },
-  declineFirst: { label: "1차 수정, 거절이 확정보다 먼저", preset: "first", front: 20, path: 1,
-    calls: () => ({ ...SLOW(), confirm: { ok: false, applyAfter: 12 } }) },
-  compensate: { label: "안 1, 조회가 모두 timeout", preset: "final", front: 20, path: 1,
-    calls: () => ({ ...baseCalls(), retrieve: [TIMEOUT, TIMEOUT] }) },
-  twoFront: { label: "안 1, 앞 구간 2회 (19초 × 2)", preset: "final", front: 19, path: 2, calls: SLOW },
-  middleOnly: { label: "오케스트레이터 read만 줄임, 조회가 모두 timeout", preset: "middleOnly", front: 20, path: 1,
-    calls: () => ({ ...baseCalls(), retrieve: [TIMEOUT, TIMEOUT] }) },
+  worst: { label: "안 1, 확정 최악 (앞 구간 12초)", preset: "final", front: 12, path: 1, calls: () => WORST(3) },
+  firstFix: { label: "1차 수정, 확정 최악", preset: "first", front: 3, path: 1, calls: () => WORST(4) },
+  lateConfirm: { label: "1차 수정, 늦은 확정이 거절보다 먼저", preset: "first", front: 12, path: 1, calls: () => WORST(4) },
+  declineFirst: { label: "1차 수정, 거절이 확정보다 먼저", preset: "first", front: 12, path: 1,
+    calls: () => ({ ...WORST(4), confirm: { ok: false, applyAfter: 5 } }) },
+  compensate: { label: "안 1, 조회가 모두 timeout", preset: "final", front: 12, path: 1,
+    calls: () => ({ ...baseCalls(), retrieve: [TIMEOUT, TIMEOUT, TIMEOUT] }) },
+  twoFront: { label: "안 1, 앞 구간 2회 (12초 × 2)", preset: "final", front: 12, path: 2, calls: SLOW },
+  middleOnly: { label: "오케스트레이터 read만 줄임, 조회가 모두 timeout", preset: "middleOnly", front: 12, path: 1,
+    calls: () => ({ ...baseCalls(), retrieve: [TIMEOUT, TIMEOUT, TIMEOUT] }) },
   incident: { label: "사건 당시 값, 사건에 가까운 경우", preset: "incident", front: 0.5, path: 1,
-    calls: () => ({ retrieve: [TIMEOUT, TIMEOUT, OK(4)], confirm: { ok: true, sec: 0.5, applyAfter: 0.5 }, recheck: OK(1), decline: { retrieve: [TIMEOUT, OK(1)], postSec: 0.5 }, overrun: 2 }) },
+    calls: () => ({ retrieve: [TIMEOUT, TIMEOUT, TIMEOUT, OK(2)], confirm: { ok: true, sec: 0.5, applyAfter: 0.5 }, recheck: OK(1), decline: { retrieve: [TIMEOUT, TIMEOUT, OK(1)], postSec: 0.5 }, overrun: 1 }) },
 };
 
 function callDur(c, t, overrun) { return c.ok ? c.sec : t.innerConnect + t.innerRead + overrun; }
