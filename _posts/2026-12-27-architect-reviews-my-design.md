@@ -36,7 +36,7 @@ tags: [아키텍처, 설계, 운영]
 4. **도달 확인**: 전달, 반송, 무응답을 구분합니다. 반송되면 3번으로 돌아가 다시 보내거나 채널을 바꿉니다.
 5. **납부 확인**: 입금과 고지서를 맞추고, 미납이면 독촉합니다. 금액이 틀렸으면 2번으로 돌아가 정정 고지서를 새로 발행합니다.
 
-발행한 고지서는 고치지 않고 정정하기로 합니다. Stripe의 청구서(invoice) 기능도 확정(finalize)한 청구서의 금액을 고치지 못하게 합니다. 바로잡을 때는 새 청구서로 바꾸거나 감액 문서(credit note)를 발행합니다.[^stripe-invoice] 그래서 **청구, 고지서, 발송은 서로 다른 대상입니다.** 청구 한 건의 고지서는 다시 발행될 수 있고, 고지서 한 장은 여러 번 발송될 수 있습니다.
+발행한 고지서는 고치지 않고 정정하기로 합니다. Stripe의 청구서(invoice) 기능도 확정(finalize)한 청구서의 금액을 고치지 못하게 합니다. 바로잡을 때는 새 청구서로 바꾸거나 감액 문서(credit note)를 발행합니다.[^stripe-invoice] Square도 청구서에 연결된 주문의 품목, 세금, 할인을 고치지 못하게 하고, 바꾸려면 청구서를 취소하게 합니다.[^square] 그래서 **청구, 고지서, 발송은 서로 다른 대상입니다.** 청구 한 건의 고지서는 다시 발행될 수 있고, 고지서 한 장은 여러 번 발송될 수 있습니다.
 
 첫 설계는 이렇게 가정하겠습니다. 배치가 월말에 청구가 확정된 대상을 읽어 큐에 넣습니다. 소비자 여러 개가 큐에서 꺼내 고지서를 발행하고, 외부 발송 사업자를 호출합니다. 위 흐름에서 발행과 발송만 다루고, 도달 확인과 납부 확인은 없습니다. 코드는 컨트롤러, 서비스, 저장소 계층으로 나눕니다.
 
@@ -99,7 +99,75 @@ Cockburn의 Hexagonal Architecture도 같은 방향의 도구입니다. 실행 �
 
 ### 이 패턴으로 무엇을 잃나
 
-첫 설계에서 큐를 고른 이유는 월말에 몰리는 일을 견디기 위해서입니다. 큐는 창구 앞의 대기 줄과 같아서, 몰린 일을 받아 두고 처리할 수 있는 속도로 내보냅니다. 리뷰어는 얻는 것은 인정하고, 큐 때문에 무엇을 떠안는지 묻습니다.
+잃는 것을 따지기 전에, 큐와 배치가 애초에 필요한지부터 묻습니다. 실시간, 비동기, 배치는 셋 중 하나를 고르는 선택지가 아닙니다. 서로 다른 질문의 답이라서 한 시스템에서 함께 쓸 수 있습니다.
+
+1. **요청한 사람이 그 자리에서 결과를 기다리나요?** 기다리면 요청받은 자리에서 바로 답하고(실시간), 아니면 비동기로 처리할 수 있습니다.[^bg]
+2. **일의 재료가 언제 다 모이나요?** 건마다 바로 있으면 건별로 처리하고, 마감해야 모이면 배치로 처리합니다.
+3. **받는 쪽이 몰리는 양을 감당하나요?** 감당하면 바로 보내고, 못 하면 큐에 쌓아 속도를 조절합니다.[^queue]
+
+<figure class="arch-gate-embed">
+<style>
+.arch-gate-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-gate-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-gate-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-gate-embed .ag-group{fill:none;stroke:var(--accent);stroke-width:1.5;}
+.arch-gate-embed .ag-box{fill:var(--box);stroke:var(--muted);stroke-width:1.2;}
+.arch-gate-embed .ag-q{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-gate-embed .ag-kind{fill:var(--accent);font-size:13.5px;text-anchor:middle;}
+.arch-gate-embed .ag-cond{fill:var(--muted);font-size:13px;text-anchor:middle;}
+.arch-gate-embed .ag-ans{fill:var(--ink);font-size:14px;font-weight:700;text-anchor:middle;}
+.arch-gate-embed .ag-plus{fill:var(--muted);font-size:20px;text-anchor:middle;}
+.arch-gate-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 404" role="img" aria-label="서로 다른 세 질문. 결과를 지금 기다리는지는 응답 방식을 정한다. 일의 재료가 언제 모이는지는 처리 단위를 정한다. 받는 쪽이 몰리는 양을 감당하는지는 유입 조절을 정한다. 세 답은 함께 쓴다.">
+<rect class="ag-group" x="10" y="4" width="340" height="116" rx="10"/>
+<text class="ag-q" x="180" y="29">결과를 지금 기다리나?</text>
+<text class="ag-kind" x="180" y="49">정하는 것: 응답 방식</text>
+<rect class="ag-box" x="20" y="60" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="98" y="80">기다린다</text>
+<text class="ag-ans" x="98" y="100">실시간 응답</text>
+<rect class="ag-box" x="184" y="60" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="262" y="80">기다리지 않는다</text>
+<text class="ag-ans" x="262" y="100">비동기</text>
+<text class="ag-plus" x="180" y="139">+</text>
+<rect class="ag-group" x="10" y="144" width="340" height="116" rx="10"/>
+<text class="ag-q" x="180" y="169">재료가 언제 다 모이나?</text>
+<text class="ag-kind" x="180" y="189">정하는 것: 처리 단위</text>
+<rect class="ag-box" x="20" y="200" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="98" y="220">건마다 바로</text>
+<text class="ag-ans" x="98" y="240">건별 처리</text>
+<rect class="ag-box" x="184" y="200" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="262" y="220">마감해야</text>
+<text class="ag-ans" x="262" y="240">배치</text>
+<text class="ag-plus" x="180" y="279">+</text>
+<rect class="ag-group" x="10" y="284" width="340" height="116" rx="10"/>
+<text class="ag-q" x="180" y="309">받는 쪽이 감당하나?</text>
+<text class="ag-kind" x="180" y="329">정하는 것: 유입 조절</text>
+<rect class="ag-box" x="20" y="340" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="98" y="360">감당한다</text>
+<text class="ag-ans" x="98" y="380">바로 보냄</text>
+<rect class="ag-box" x="184" y="340" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="262" y="360">못 한다</text>
+<text class="ag-ans" x="262" y="380">큐와 속도 조절</text>
+</svg>
+<figcaption>셋 중 하나를 고르지 않습니다. 세 질문에 따로 답하고, 답을 함께 씁니다.</figcaption>
+</figure>
+
+고지서의 일에 이 질문을 던지면 단계마다 답이 다릅니다. "다시 보내기" 버튼은 고객이 화면에서 누른다고 더 가정한 것입니다.
+
+<style>.arch-way th,.arch-way td{word-break:keep-all;padding-left:.4em;padding-right:.4em;}.arch-way th:nth-child(1){width:24%;}.arch-way th:nth-child(2){width:28%;}</style>
+
+| 단계 | 방식 | 이유 |
+|---|---|---|
+| 청구 확정 | 배치 | 한 달 사용량이 다 모여야 금액이 정해집니다 |
+| 발행과 발송 | 비동기와 큐 | 화면 앞에서 기다리는 사람이 없고, 발송 사업자에 속도 한도가 있습니다 |
+| 도달 확인 | 비동기, 배치로 보완 | 결과가 나중에 오고, 오지 않은 건은 모아서 조회합니다 |
+| 고객이 누른 다시 보내기 | 접수는 실시간, 발송은 비동기 | 고객은 접수됐는지만 바로 알면 됩니다 |
+{: .arch-way}
+
+이 사례에서 배치를 쓰는 이유는 금액의 재료가 마감 때 모이기 때문입니다. 큐를 쓰는 이유는 기다리는 사람이 없고 받는 쪽에 한도가 있기 때문입니다. 다른 이유도 있습니다. 처리할 양이 많아 묶으려고 배치를 쓰기도 하고,[^spring-batch] 일이 오래 걸려 응답과 떼려고 비동기로 돌리기도 합니다.[^bg]
+
+그래서 이 사례에는 큐가 남습니다. 큐는 창구 앞의 대기 줄과 같아서, 몰린 일을 받아 두고 처리할 수 있는 속도로 내보냅니다. 리뷰어는 얻는 것은 인정하고, 큐 때문에 무엇을 떠안는지 묻습니다.
 
 떠안는 것은 적체, 중복, 순서입니다. 큐는 처리 속도를 늘려 주지 않습니다. 2시간 창이 약속인데 초당 100건밖에 못 보내면, 큐가 받아 둔 일은 마감 뒤에 나갑니다. 소비자를 늘려도 사업자 호출 속도를 제한하지 않으면 과부하가 하류로 옮겨 갑니다.[^queue] 대부분의 큐는 같은 메시지를 두 번 이상 전달할 수 있고, 순서를 언제나 지켜 주지도 않습니다.[^queue] 계속 실패하는 메시지는 따로 빼는 처리도 필요합니다.[^consumers]
 
@@ -109,9 +177,162 @@ Cockburn의 Hexagonal Architecture도 같은 방향의 도구입니다. 실행 �
 
 대신 쓸 수 있는 방법은 발송 건마다 호출 전에 "보내는 중"을 기록하고, 호출한 뒤 "완료"로 바꾸는 것입니다. 그러면 "보내는 중"에 멈춘 건이 생깁니다. 보냈는지, 못 보냈는지, 다른 소비자가 처리 중인지 알 수 없는 건입니다.
 
-이런 건은 사업자 기록과 대사하거나 사람에게 넘겨야 합니다.[^idem] 대사는 두 쪽의 기록을 맞춰 보는 일입니다. 확인할 수단이 없으면 다시 보내거나(중복 위험) 그대로 둘지(누락 위험)를 골라야 합니다. 저는 이 선택이 개발자가 아니라 업무가 답할 질문이라고 봅니다.
+왜 알 수 없을까요? 호출자가 받는 단서는 응답뿐인데, 응답이 없는 이유가 둘이기 때문입니다. 요청이 가다가 사라지면 사업자는 아무것도 하지 않습니다. 사업자가 처리한 뒤 응답이 오다가 사라지면, 고지서는 이미 접수됐습니다. 호출자에게는 둘 다 똑같은 무응답입니다.[^aws-retry] 그래서 "응답이 없었다"를 "안 보내졌다"로 읽으면 안 됩니다.
 
-사업자가 idempotency key를 받으면 선택지가 달라집니다. idempotency key는 호출자가 붙이는 식별자로, 받는 쪽이 같은 요청의 재시도를 알아보게 합니다. 결제 API인 Stripe가 그런 예입니다. 다만 Stripe API v1은 키를 최소 24시간이 지난 뒤 지우고, 지운 키를 다시 쓰면 새 요청으로 처리합니다.[^stripe] 발송 사업자가 비슷하게 동작한다면, 72시간 창의 늦은 재시도는 중복이 될 수 있습니다. 그래서 키를 받는지뿐 아니라 얼마나 보관하는지도 물어야 합니다.
+<figure class="arch-lost-embed">
+<style>
+.arch-lost-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-lost-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-lost-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-lost-embed .ax-title{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-lost-embed .ax-who{fill:var(--muted);font-size:13.5px;text-anchor:middle;}
+.arch-lost-embed .ax-life{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4;}
+.arch-lost-embed .ax-msg{fill:none;stroke:var(--muted);stroke-width:1.5;}
+.arch-lost-embed .ax-lost{fill:none;stroke:var(--accent);stroke-width:2.5;}
+.arch-lost-embed .ax-label{fill:var(--ink);font-size:13.5px;text-anchor:middle;}
+.arch-lost-embed .ax-box{fill:var(--box);stroke:var(--muted);stroke-width:1.5;}
+.arch-lost-embed .ax-same{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-lost-embed .ax-head{fill:var(--muted);}
+.arch-lost-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 272" role="img" aria-label="두 경우의 비교. 왼쪽은 요청이 가다가 사라져 사업자가 처리하지 않았다. 오른쪽은 사업자가 접수했지만 응답이 오다가 사라졌다. 호출자에게는 둘 다 응답 없음으로 보인다.">
+<defs>
+<marker id="ax-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ax-head" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="ax-title" x="88" y="20">요청이 사라짐</text>
+<text class="ax-title" x="272" y="20">응답이 사라짐</text>
+<path class="ax-life" d="M180 8V202"/>
+<text class="ax-who" x="34" y="48">호출자</text>
+<text class="ax-who" x="140" y="48">사업자</text>
+<text class="ax-who" x="214" y="48">호출자</text>
+<text class="ax-who" x="320" y="48">사업자</text>
+<path class="ax-life" d="M34 58V202M140 58V202M214 58V202M320 58V202"/>
+<text class="ax-label" x="65" y="82">요청</text>
+<path class="ax-msg" d="M34 92H94" marker-end="url(#ax-head)"/>
+<path class="ax-lost" d="M100 85l14 14M114 85l-14 14"/>
+<rect class="ax-box" x="96" y="128" width="78" height="32" rx="6"/>
+<text class="ax-label" x="135" y="149">처리 안 함</text>
+<text class="ax-label" x="267" y="82">요청</text>
+<path class="ax-msg" d="M214 92H318" marker-end="url(#ax-head)"/>
+<rect class="ax-box" x="284" y="106" width="72" height="32" rx="6"/>
+<text class="ax-label" x="320" y="127">접수함</text>
+<text class="ax-label" x="291" y="166">응답</text>
+<path class="ax-msg" d="M320 176H264" marker-end="url(#ax-head)"/>
+<path class="ax-lost" d="M244 169l14 14M258 169l-14 14"/>
+<rect class="ax-same" x="20" y="214" width="320" height="48" rx="8"/>
+<text class="ax-title" x="180" y="244">호출자에게는 둘 다 "응답 없음"</text>
+</svg>
+<figcaption>사업자에게 일어난 일은 다르지만 호출자가 받는 것은 같습니다.</figcaption>
+</figure>
+
+무슨 일이 있었는지는 처리하는 쪽이 압니다. 그래서 이런 건은 다시 보내기 전에 사업자의 발송 내역부터 조회합니다. 문제는 무엇으로 찾느냐입니다. 사업자가 붙인 번호는 받지 못한 응답 안에 있습니다. 그래서 보낼 때 고지서 번호와 발송 회차를 함께 넣고, 그 값으로 찾을 수 있어야 합니다. NHN Cloud의 알림톡 API는 호출자가 넣은 값으로 발송 내역을 찾게 해 줍니다.[^nhn]
+
+내역에 없다고 바로 다시 보내지는 않습니다. 아직 처리 중일 수 있으므로 잠시 뒤 다시 조회합니다. 언제까지 조회할지는 마감 창에서 거꾸로 정합니다. 그때까지도 모르면 다시 보내거나(중복 위험) 그대로 둘지(누락 위험)를 골라야 합니다. 저는 이 선택이 개발자가 아니라 업무가 답할 질문이라고 봅니다.
+
+<figure class="arch-ask-embed">
+<style>
+.arch-ask-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-ask-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-ask-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-ask-embed .aq-box{fill:var(--box);stroke:var(--muted);stroke-width:1.5;}
+.arch-ask-embed .aq-pick{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-ask-embed .aq-name{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-ask-embed .aq-sub{fill:var(--muted);font-size:13.5px;text-anchor:middle;}
+.arch-ask-embed .aq-edge{fill:var(--muted);font-size:13.5px;}
+.arch-ask-embed .aq-line{fill:none;stroke:var(--muted);stroke-width:1.5;}
+.arch-ask-embed .aq-head{fill:var(--muted);}
+.arch-ask-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 462" role="img" aria-label="판단 흐름. 응답을 못 받으면 우리 번호로 발송 내역을 조회한다. 있으면 완료로 기록한다. 없으면 잠시 뒤 다시 조회한다. 정한 시각까지도 없으면 업무가 고른다. 다시 보내면 중복 위험이 있고 그대로 두면 누락 위험이 있다.">
+<defs>
+<marker id="aq-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="aq-head" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect class="aq-box" x="30" y="10" width="200" height="44" rx="8"/>
+<text class="aq-name" x="130" y="37">응답을 못 받음</text>
+<path class="aq-line" d="M130 54V88" marker-end="url(#aq-head)"/>
+<rect class="aq-box" x="30" y="90" width="200" height="54" rx="8"/>
+<text class="aq-name" x="130" y="113">발송 내역 조회</text>
+<text class="aq-sub" x="130" y="132">우리 번호로</text>
+<path class="aq-line" d="M230 117H268" marker-end="url(#aq-head)"/>
+<text class="aq-edge" x="234" y="110">있음</text>
+<rect class="aq-box" x="270" y="90" width="80" height="54" rx="8"/>
+<text class="aq-name" x="310" y="113">"완료"로</text>
+<text class="aq-name" x="310" y="132">기록</text>
+<path class="aq-line" d="M130 144V194" marker-end="url(#aq-head)"/>
+<text class="aq-edge" x="138" y="174">없음</text>
+<rect class="aq-box" x="30" y="196" width="200" height="54" rx="8"/>
+<text class="aq-name" x="130" y="219">다시 조회</text>
+<text class="aq-sub" x="130" y="238">잠시 뒤</text>
+<path class="aq-line" d="M230 223H310V146" marker-end="url(#aq-head)"/>
+<text class="aq-edge" x="246" y="216">있음</text>
+<path class="aq-line" d="M130 250V300" marker-end="url(#aq-head)"/>
+<text class="aq-edge" x="138" y="280">정한 시각까지 없음</text>
+<rect class="aq-pick" x="80" y="302" width="200" height="44" rx="8"/>
+<text class="aq-name" x="180" y="329">업무가 고른다</text>
+<path class="aq-line" d="M180 346V368H95V388" marker-end="url(#aq-head)"/>
+<path class="aq-line" d="M180 368H265V388" marker-end="url(#aq-head)"/>
+<rect class="aq-box" x="15" y="390" width="160" height="60" rx="8"/>
+<text class="aq-name" x="95" y="416">다시 보냄</text>
+<text class="aq-sub" x="95" y="437">중복 위험</text>
+<rect class="aq-box" x="185" y="390" width="160" height="60" rx="8"/>
+<text class="aq-name" x="265" y="416">그대로 둠</text>
+<text class="aq-sub" x="265" y="437">누락 위험</text>
+</svg>
+<figcaption>다시 보내기 전에 먼저 묻고, 끝까지 모를 때만 고릅니다.</figcaption>
+</figure>
+
+사업자가 idempotency key를 받으면 재시도가 쉬워집니다. idempotency key는 호출자가 붙이는 식별자로, 받는 쪽이 같은 요청의 재시도를 알아보게 합니다. 원리는 받는 쪽의 기억입니다. 받는 쪽은 키와 처리 결과를 저장해 두고, 같은 키가 다시 오면 새로 처리하지 않습니다.[^aws-retry]
+
+요청이 사라졌던 경우에는 받는 쪽에 키가 없으므로 그때 처리합니다. 응답이 사라졌던 경우에는 키가 남아 있으므로 또 보내지 않습니다. 그래서 호출자는 두 경우를 가르지 못해도 같은 키로 다시 요청할 수 있습니다. 다만 이 기억에는 기한이 있습니다. 받는 쪽이 키를 지우면, 늦게 온 재시도를 새 요청과 구분할 수 없습니다.
+
+<figure class="arch-key-embed">
+<style>
+.arch-key-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-key-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-key-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-key-embed .ak-axis{fill:none;stroke:var(--muted);stroke-width:1.5;}
+.arch-key-embed .ak-kept{fill:none;stroke:var(--accent);stroke-width:5;}
+.arch-key-embed .ak-tie{fill:none;stroke:var(--muted);stroke-width:1;}
+.arch-key-embed .ak-dot{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-key-embed .ak-box{fill:var(--box);stroke:var(--muted);stroke-width:1.5;}
+.arch-key-embed .ak-late{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-key-embed .ak-name{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-key-embed .ak-sub{fill:var(--muted);font-size:13.5px;text-anchor:middle;}
+.arch-key-embed .ak-head{fill:var(--muted);}
+.arch-key-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 386" role="img" aria-label="위에서 아래로 흐르는 시간. 첫 요청에서 받는 쪽이 키를 저장한다. 기한 안의 재시도는 다시 처리하지 않는다. 기한이 지나면 키를 지운다. 그 뒤의 재시도는 새 요청으로 처리될 수 있다.">
+<defs>
+<marker id="ak-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ak-head" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="ak-sub" x="36" y="16">시간</text>
+<path class="ak-axis" d="M36 24V376" marker-end="url(#ak-head)"/>
+<path class="ak-kept" d="M36 61V241"/>
+<circle class="ak-dot" cx="36" cy="61" r="6"/>
+<path class="ak-tie" d="M42 61H64"/>
+<rect class="ak-box" x="64" y="32" width="284" height="58" rx="8"/>
+<text class="ak-name" x="206" y="56">첫 요청</text>
+<text class="ak-sub" x="206" y="77">처리하고 키와 결과를 저장</text>
+<circle class="ak-dot" cx="36" cy="151" r="6"/>
+<path class="ak-tie" d="M42 151H64"/>
+<rect class="ak-box" x="64" y="122" width="284" height="58" rx="8"/>
+<text class="ak-name" x="206" y="146">기한 안의 재시도</text>
+<text class="ak-sub" x="206" y="167">다시 처리하지 않음</text>
+<circle class="ak-dot" cx="36" cy="241" r="6"/>
+<path class="ak-tie" d="M42 241H64"/>
+<rect class="ak-box" x="64" y="212" width="284" height="58" rx="8"/>
+<text class="ak-name" x="206" y="236">기한이 지남</text>
+<text class="ak-sub" x="206" y="257">받는 쪽이 키를 지움</text>
+<circle class="ak-dot" cx="36" cy="331" r="6"/>
+<path class="ak-tie" d="M42 331H64"/>
+<rect class="ak-late" x="64" y="302" width="284" height="58" rx="8"/>
+<text class="ak-name" x="206" y="326">그 뒤의 재시도</text>
+<text class="ak-sub" x="206" y="347">새 요청으로 처리될 수 있음</text>
+</svg>
+<figcaption>굵은 구간에서만 받는 쪽이 재시도를 알아봅니다.</figcaption>
+</figure>
+
+보관 기간과 응답은 회사마다 다릅니다. 이메일 서비스인 Resend는 키를 24시간 보관하고, 재시도에는 처음 보낸 결과를 돌려줍니다.[^resend] NHN Cloud의 알림톡은 10분 동안 같은 키의 요청을 실패로 처리합니다.[^nhn] 이 실패를 "안 보내졌다"로 읽고 새 키로 보내면 중복 발송이 됩니다. 두 기간 모두 72시간 창보다 짧습니다. 그래서 사업자를 고를 때 키를 얼마나 보관하는지, 우리 번호로 내역을 찾을 수 있는지를 함께 물어야 합니다.
 
 **여기까지 제가 하려던 이야기는** 이렇습니다. 지켜야 할 약속에서 마감 창, 사업자 한도, 중복 허용 여부를 골랐습니다. 경계와 대가에서는 바뀔 결정을 모듈에 가두고, 큐의 적체와 두 가지 중복을 따졌습니다. 그런데 이 판단은 지금의 값에 기대고 있습니다. 값이 바뀐 뒤에 누가 이 판단을 다시 볼 수 있을까요?
 
@@ -133,6 +354,7 @@ Michael Nygard는 이유를 모르는 새 사람에게 두 선택만 남는다�
 ## 맥락
 - 고지서 300만 장, 마감 창 72시간(납부기한에서 구함), 실패 허용 0.1%다.
 - 필요한 속도는 재시도를 빼고 초당 약 12건이다.
+- 발송 결과를 화면 앞에서 기다리는 사람은 없다.
 - 전자 발송을 가정한다. 발송 사업자는 안 정함. 일일 한도는 하루 100만 건 이상이어야 한다.
 
 ## 결정
@@ -211,16 +433,21 @@ ATAM도 지금은 괜찮은 결정을 가정과 함께 적고, 가정이 바뀌�
 [^qaw]: Mario R. Barbacci 외, *Quality Attribute Workshops (QAWs), Third Edition*, CMU/SEI-2003-TR-016. <https://www.sei.cmu.edu/documents/716/2003_005_001_14249.pdf>
 [^sre-slo]: Google, *Site Reliability Engineering*, "Service Level Objectives". <https://sre.google/sre-book/service-level-objectives/>
 [^stripe-invoice]: Stripe Documentation, "How invoicing works". <https://docs.stripe.com/invoicing/overview>; "Status transitions and finalization". <https://docs.stripe.com/invoicing/integration/workflow-transitions>
+[^square]: Square Developer Documentation, "Invoices API". <https://developer.squareup.com/docs/invoices-api/overview>
 [^ses-event]: AWS, Amazon SES Developer Guide, "Monitoring your email sending". <https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity.html>
 [^sre-pipeline]: Google, *The Site Reliability Workbook*, "Data Processing Pipelines". <https://sre.google/workbook/data-processing/>
 [^atam]: Rick Kazman, Mark Klein, Paul Clements, *ATAM: Method for Architecture Evaluation*, CMU/SEI-2000-TR-004. <https://www.sei.cmu.edu/documents/629/2000_005_001_13706.pdf>
 [^ses-quota]: AWS, Amazon SES Developer Guide, "Production access and sending limits in Amazon SES". <https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html>
 [^parnas]: D. L. Parnas, "On the Criteria To Be Used in Decomposing Systems into Modules", *Communications of the ACM* 15(12), 1972. 대학 서버의 사본으로 확인했습니다. <https://www.win.tue.nl/~wstomv/edu/2ip30/references/criteria_for_modularization.pdf>
 [^hex]: Alistair Cockburn, "Hexagonal Architecture". <https://alistair.cockburn.us/hexagonal-architecture/>
+[^bg]: Microsoft, Azure Architecture Center, "Background jobs". <https://learn.microsoft.com/en-us/azure/architecture/best-practices/background-jobs>
+[^spring-batch]: Spring Batch Reference Documentation, "Spring Batch Introduction". <https://docs.spring.io/spring-batch/reference/spring-batch-intro.html>
 [^queue]: Microsoft, Azure Architecture Center, "Queue-Based Load Leveling pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling>
 [^consumers]: Microsoft, Azure Architecture Center, "Competing Consumers pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers>
 [^idem]: Microsoft, Azure Architecture Center, "Idempotent Consumer pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer>
-[^stripe]: Stripe API Reference, "Idempotent requests". <https://docs.stripe.com/api/idempotent_requests>
+[^aws-retry]: Malcolm Featonby, "Making retries safe with idempotent APIs", The Amazon Builders' Library. <https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/>
+[^nhn]: NHN Cloud, "알림톡 API v2.3 가이드". <https://docs.nhncloud.com/ko/Notification/KakaoTalk%20Bizmessage/ko/alimtalk-api-guide/>
+[^resend]: Resend Documentation, "Idempotency Keys". <https://resend.com/docs/dashboard/emails/idempotency-keys>
 [^kruchten]: Philippe Kruchten, "The 4+1 View Model of Software Architecture", *IEEE Software* 12(6), 1995. arXiv의 저자 원고 사본으로 확인했습니다. <https://arxiv.org/abs/2006.04975>
 [^c4]: C4 model, "Diagrams". <https://c4model.com/diagrams>
 [^adr]: Michael Nygard, "Documenting Architecture Decisions", 2011. <https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions>

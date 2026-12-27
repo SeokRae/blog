@@ -44,7 +44,16 @@
 - [Q3] (외부) Amazon SQS standard queue는 최소 한 번 전달을 보장하며 "more than one copy of a message might be delivered, and messages may occasionally arrive out of order." 출처: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html
 - [I1] (외부) 브로커의 exactly-once 기능도 소비자가 외부 시스템에 만드는 부수 효과는 제어하지 못합니다("They can't control the side effects that consumers implement in external systems."). 외부 API 호출처럼 트랜잭션에 넣을 수 없는 일은 in-progress를 기록하고, 호출하고, completed로 바꿉니다. in-progress로 남은 기록은 일부만 끝났거나 다른 소비자가 처리 중일 수 있어서 대사(reconcile)하거나 사람에게 넘깁니다. 출처: Microsoft, Idempotent Consumer pattern, https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer
 - [I2] (외부) Stripe API는 클라이언트가 만든 idempotency key로 재시도를 알아봅니다. API v1은 키를 최소 24시간이 지난 뒤 지웁니다. 지운 키를 다시 쓰면 새 요청으로 처리합니다. 받는 쪽이 키를 지원하면 호출자가 중복을 막을 수 있다는 예입니다. 출처: https://docs.stripe.com/api/idempotent_requests
+  - (#163) 본문에서 뺐습니다. 아래 [I3]부터 [I6]이 대신합니다.
+- [I3] (외부, 원리) 응답을 받지 못하면 실행됐는지 알 수 없습니다. "perhaps due to a network timeout, the provisioning process receives no response. ... It's not clear whether the singleton workload is running or not." 처리됐지만 응답이 돌아오지 않는 경우도 듭니다. "If the first request is received and processed but the response never makes it back to the caller then the caller will retry". 출처: Malcolm Featonby, Making retries safe with idempotent APIs, The Amazon Builders' Library, https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/
+- [I4] (외부, 원리) 서비스는 식별자를 본 적이 있는지 먼저 확인하고, 처음이면 처리하며, 토큰 기록과 변경 작업을 원자적으로 묶습니다. "the service first checks to see if it has seen this identifier before." 영원히 보관하기는 어렵습니다. "it's impractical to retain that knowledge indefinitely." 출처: 위와 같음
+- [I5] (외부) NHN Cloud 알림톡 API v2.3: 발송 요청의 수신자마다 recipientGroupingKey(최대 100자)를 넣을 수 있고, 메시지 리스트 조회의 조건으로 쓸 수 있습니다. 조회는 requestId, 발송 요청 일시 범위, 등록 일시 범위 가운데 하나가 필수입니다. 일시 범위는 최대 31일이고 90일 이전 데이터는 조회되지 않습니다. X-NC-API-IDEMPOTENCY-KEY는 "10분간 동일한 key로 요청 시 해당 요청을 실패 처리합니다." 출처: https://docs.nhncloud.com/ko/Notification/KakaoTalk%20Bizmessage/ko/alimtalk-api-guide/
+- [I6] (외부) Resend는 키를 24시간 보관하고, 같은 요청을 다시 보내면 보내지 않고 같은 응답을 줍니다("our API will give the same response, without actually sending the email again"). 처리 중인 키는 409를 돌려줍니다. 출처: https://resend.com/docs/dashboard/emails/idempotency-keys
+- [SQ1] (외부) Square는 주문이 청구서에 연결되면 line_items, taxes, discounts처럼 금액에 영향을 주는 필드를 고치지 못하게 합니다. "To update these immutable fields, you must cancel the invoice, which also cancels the order." 출처: https://developer.squareup.com/docs/invoices-api/overview
 - [C1] (외부, 선택) CQRS는 "for most systems CQRS adds risky complexity." 출처: Martin Fowler, CQRS, https://martinfowler.com/bliki/CQRS.html
+
+- [BG1] (외부) 작업을 백그라운드로 돌릴지의 주된 기준은 "whether the task can run without user interaction and without requiring the UI to wait for completion"입니다. 예약 실행의 전형으로 batch-processing routines를, 백그라운드 작업의 예로 long-running workflows를 듭니다. 몰리는 요청에는 큐 기반 부하 평준화를 권합니다. 출처: Microsoft, Background jobs, https://learn.microsoft.com/en-us/azure/architecture/best-practices/background-jobs
+- [SB1] (외부) 배치는 "large volumes of information that is most efficiently processed without user interaction"의 처리이고, 대개 "time-based events (such as month-end calculations, notices, or correspondence)"를 포함합니다. 출처: https://docs.spring.io/spring-batch/reference/spring-batch-intro.html
 
 ### 질문 5. 반년 뒤에도 이유를 알 수 있나
 
@@ -74,7 +83,7 @@
 3. 모든 요구를 같은 무게로 받지 않고, 값이 바뀌면 구조가 바뀌는 항목을 먼저 찾습니다. 후보는 마감 창, 외부 채널의 속도와 일일 한도, 중복 발송 허용 여부입니다. 아직 모르는 값은 "안 정함"으로 적습니다. 근거: [A1], [A2], [E1]
 4. 컨트롤러, 서비스, 저장소 계층이나 생성, 렌더링, 발송 순서로 나누는 것은 처리 흐름을 따른 분해입니다. 바뀔 결정(발송 채널과 사업자, 고지서 양식, 재발송 규칙)을 각각 한 곳에 숨기는 분해와 비교합니다. 바뀔 결정 목록은 꾸민 사례의 가정입니다. 근거: [P1], [H1]
 5. 큐는 부하를 뒤로 미루는 대신 중복, 순서, 적체를 떠안게 합니다. 평균 유입이 처리 속도를 넘으면 큐는 마감을 지켜 주지 않습니다. 근거: [Q1], [Q2], [Q3]
-6. 외부로 나가는 발송은 트랜잭션에 넣을 수 없습니다. "호출은 했는데 결과를 모르는" 상태가 남고, 그 건을 다시 보낼지(중복 위험) 두지(누락 위험)는 업무가 정할 질문입니다. 사업자가 idempotency key를 받으면 선택지가 달라집니다. 근거: [I1], [I2]
+6. 외부로 나가는 발송은 트랜잭션에 넣을 수 없습니다. "호출은 했는데 결과를 모르는" 상태가 남고, 그 건을 다시 보낼지(중복 위험) 두지(누락 위험)는 업무가 정할 질문입니다. 사업자가 idempotency key를 받으면 재시도가 쉬워지지만 보관 기간에 묶입니다. 무응답의 두 원인, 키가 중복을 막는 원리, 우리 번호를 넣는 이유를 사례보다 먼저 설명합니다. 근거: [I1], [I3], [I4], [I5], [I6]
 7. 결정은 결과보다 전제를 남겨야 다시 볼 수 있습니다. ADR의 Context에 마감 창과 채널 한도를 적어 두면, 값이 바뀔 때 superseded를 판단할 수 있습니다. 근거: [N1], [R1], [A3]
 8. 운영 지표는 질문 1의 약속을 그대로 재야 합니다. 마감 안 처리 비율, 정확성, 전달 결과를 재고, CPU 같은 자원 지표는 원인을 찾는 데 씁니다. 근거: [M1], [M2], [M3], [M4]
 9. 맺음: 지표가 약속을 어기면 설계를, 약속이 현실을 못 담으면 약속을 고칩니다. 여섯 번째 질문이 첫 번째 질문으로 돌아갑니다. 근거: [M5], [M6]
@@ -96,7 +105,7 @@
 - "개발자는 흔히 큐와 배치부터 떠올린다", "요구사항을 모두 수용한다" 같은 첫 반응에는 외부 근거가 없습니다. 가정으로 쓰고 작성자 노트를 남깁니다.
 - "정식 ATAM은 실무에서 거의 쓰지 않는다" 같은 현황 주장은 근거를 찾지 않았습니다. 쓰지 않습니다.
 - 고지서 발송의 법적 요건(전자고지 동의, 발송 시간 제한, 도달 인정)은 조사하지 않았습니다. 본문에서 단정하지 않습니다.
-- 우편, 문자, 알림톡 사업자의 속도 한도와 중복 방지 기능은 확인하지 않았습니다. 채널 사례는 SES 문서만 확인했습니다.
+- 우편, 문자, 알림톡 사업자의 속도 한도와 중복 방지 기능은 확인하지 않았습니다. 채널 사례는 SES 문서만 확인했습니다. (#163에서 알림톡은 NHN Cloud, 이메일 키는 Resend 문서를 확인했습니다. 우편과 문자, 속도 한도는 그대로 미확인입니다.)
 - Parnas 논문은 대학 서버의 사본, Kruchten 논문은 arXiv의 저자 초고 사본으로 확인했습니다. 출판본과 대조하지 않았습니다.
 
 ## 검증 기록
@@ -118,8 +127,8 @@
 | V-11 | Hexagonal Architecture의 의도 | Alistair Cockburn, "Hexagonal Architecture", https://alistair.cockburn.us/hexagonal-architecture/ | 원문 대조 (Intent) | 정확 | 확정 |
 | V-12 | 큐의 적체, 하류 과부하, 중복 전달, 순서 | Microsoft, Azure Architecture Center, "Queue-Based Load Leveling pattern", https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling | 원문 대조 (Problems and considerations) | 정확 | 확정 |
 | V-13 | 계속 실패하는 메시지를 따로 빼야 함 | Microsoft, "Competing Consumers pattern", https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers | 원문 대조 (poison message) | 정확 | 확정 |
-| V-14 | exactly-once는 외부 부수 효과를 제어하지 못함, in-progress와 completed, 대사나 사람 처리 | Microsoft, "Idempotent Consumer pattern", https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer (Last updated 2026-09-05) | 원문 대조 | 정확. "사업자 기록과" 대사한다는 부분은 사례에 맞춘 구체화 | 확정 |
-| V-15 | Stripe API v1은 24시간이 지난 키를 지우고 재사용을 새 요청으로 처리 | Stripe API Reference, "Idempotent requests", https://docs.stripe.com/api/idempotent_requests | 원문 대조 | 정확 | 확정 |
+| V-14 | exactly-once는 외부 부수 효과를 제어하지 못함, in-progress와 completed, 대사나 사람 처리 | Microsoft, "Idempotent Consumer pattern", https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer (Last updated 2026-09-05) | 원문 대조 | 정확. "사업자 기록과" 대사한다는 부분은 사례에 맞춘 구체화 | 확정 (#163: 대사 서술은 본문에서 빠짐. 외부 부수 효과, 보내는 중과 완료 서술은 남음) |
+| V-15 | Stripe API v1은 24시간이 지난 키를 지우고 재사용을 새 요청으로 처리 | Stripe API Reference, "Idempotent requests", https://docs.stripe.com/api/idempotent_requests | 원문 대조 | 정확 | 확정 (#163: 본문에서 빠짐, 각주 [^stripe] 삭제) |
 | V-16 | 상자와 화살표의 모호함과 4+1 뷰 | Philippe Kruchten, "The 4+1 View Model of Software Architecture" (원고 제목 "Architectural Blueprints"), IEEE Software 12(6), November 1995, pp. 42-50, https://arxiv.org/abs/2006.04975 | 원고 PDF와 arXiv 초록 페이지 대조 ("Early draft, better quality than IEEE published version") | 정확. "그림은 버린 대안과 전제를 말해 주지 않는다"는 이 글의 판단. Kruchten은 설명 문서에 rationale과 constraints를 함께 담는다고 씀 | 확정 |
 | V-17 | C4는 가치가 있는 단계만 그림 | C4 model, "Diagrams", https://c4model.com/diagrams | 원문 대조 | 정확 | 확정 |
 | V-18 | 새 사람의 두 선택, ADR 다섯 항목, 한두 쪽, superseded | Michael Nygard, "Documenting Architecture Decisions", November 15, 2011, https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions | 원문 대조 | 정확 | 확정 |
@@ -134,11 +143,22 @@
 | V-27 | 도입부 표: 질문 순서대로 품질 요구사항, 트레이드오프와 드라이버, 모듈성과 스타일, 패턴, 뷰와 결정 기록과 평가, 모니터링과 배포. 표 밖 주제로 실전 사례 설계, Redis와 Kafka, 아키텍트의 성장과 리더십 | V-25의 공개 강의 페이지 커리큘럼 | 페이지 HTML을 내려받아 강의 항목의 순서를 확인 | 정확. 주제 이름은 일반 용어로 다시 붙임. 질문과 주제를 짝지은 것은 이 글의 구성 | 확정 |
 | V-28 | 확정(finalize)한 청구서는 금액을 고치지 못하고, 새 청구서로 바꾸거나 credit note를 발행 | Stripe Documentation, "How invoicing works", https://docs.stripe.com/invoicing/overview ; "Status transitions and finalization", https://docs.stripe.com/invoicing/integration/workflow-transitions ; 보조 확인 "Edit finalized invoices", https://docs.stripe.com/invoicing/invoice-edits | 2026-12-27에 세 문서의 .md 본문을 내려받아 대조 (Finalized invoice restrictions, Invoice statuses, Credit notes, API variant의 monetary amounts 문장) | 정확. credit note는 금액을 줄이는 문서이고, 새 청구서로 바꾸면 원본은 void됨. 고지서를 고치지 않는다는 것은 이 사례의 선택이며 본문이 "정하기로 합니다"로 씀 | 확정 |
 | V-29 | 납부기한 6월 14일 24시에서 안내 14일과 재발송 1일을 빼면 첫 발송 기한은 5월 31일 0시, 마감 창 72시간 | 계산 (날짜는 꾸민 값) | 6월 14일 24시(= 6월 15일 0시) - 14일 = 6월 1일 0시, - 1일 = 5월 31일 0시. 5월 28일 0시부터 3일 = 72시간 | 정확. 안내 기간의 법적 요건은 확인하지 않았다고 본문이 밝힘 | 확정 |
-| V-30 | 72시간이 처리 속도 표, 하루 100만 건, ADR 예시, Stripe 키 보관 문단에서 같은 값 | 계산, V-2, V-8, V-15 | 3,000,000 / 259,200초 = 11.57, / 28,800초 = 104.17, / 7,200초 = 416.67, / 3일 = 100만. ADR의 72시간, 초당 약 12건, 하루 100만 건 이상 대조 | 정확. 하루 100만 건은 첫 발송만 센 하한 | 확정 |
+| V-30 | 72시간이 처리 속도 표, 하루 100만 건, ADR 예시, Stripe 키 보관 문단에서 같은 값 | 계산, V-2, V-8, V-15 | 3,000,000 / 259,200초 = 11.57, / 28,800초 = 104.17, / 7,200초 = 416.67, / 3일 = 100만. ADR의 72시간, 초당 약 12건, 하루 100만 건 이상 대조 | 정확. 하루 100만 건은 첫 발송만 센 하한 | 확정 (#163: Stripe 키 보관 문단 부분은 빠짐. 72시간 대조는 V-40에서 다시 함) |
 | V-31 | SES의 Bounce 뜻 | AWS, Amazon SES Developer Guide, "Monitoring your email sending", https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity.html | 2026-12-27 HTML을 내려받아 이벤트 유형 정의 대조 | 영구 거절만 적어 원문보다 좁았음. SES가 재시도를 끝낸 soft bounce도 포함. 원문은 soft bounce가 자동 응답처럼 수신함 도달 뒤에 올 수도 있다고 덧붙이며, 이 단서는 본문에 넣지 않음 | 교정 |
-| V-32 | 발행 중복은 유일 제약으로 막고, exactly-once는 외부 부수 효과를 제어하지 못함. "보내는 중"과 "완료", 대사 또는 사람 처리 | Microsoft, Azure Architecture Center, "Idempotent Consumer pattern", https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer | 2026-12-27 HTML을 내려받아 "Guard against concurrent duplicates", "Handle side effects that can't join the transaction", 첫 절 대조 | 정확. 원문의 유일 제약 대상은 deduplication key이고, "청구 한 건에 유효한 고지서 하나"를 키로 삼는 것은 사례에 맞춘 적용. 정정 고지서가 있으므로 구현에서는 유효한 것에만 제약을 걸어야 함 | 확정 |
+| V-32 | 발행 중복은 유일 제약으로 막고, exactly-once는 외부 부수 효과를 제어하지 못함. "보내는 중"과 "완료", 대사 또는 사람 처리 | Microsoft, Azure Architecture Center, "Idempotent Consumer pattern", https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer | 2026-12-27 HTML을 내려받아 "Guard against concurrent duplicates", "Handle side effects that can't join the transaction", 첫 절 대조 | 정확. 원문의 유일 제약 대상은 deduplication key이고, "청구 한 건에 유효한 고지서 하나"를 키로 삼는 것은 사례에 맞춘 적용. 정정 고지서가 있으므로 구현에서는 유효한 것에만 제약을 걸어야 함 | 확정 (#163: 대사 서술은 본문에서 빠짐. 유일 제약과 exactly-once 서술은 남음) |
 | V-33 | 다섯 단계를 그대로 모듈로 삼지 않고 바뀔 결정으로 나눔 | D. L. Parnas, "On the Criteria To Be Used in Decomposing Systems into Modules", Communications of the ACM 15(12), December 1972, https://www.win.tue.nl/~wstomv/edu/2ip30/references/criteria_for_modularization.pdf | 2026-12-27 대학 서버 사본 PDF를 내려받아 Conclusion 대조 ("modules will not correspond to steps in the processing") | 모순 없음. 바뀔 결정 목록은 사례의 가정 | 확정 |
 | V-34 | 청구, 고지서, 발송, 재발송, 이중 청구, 지표 분모 서술의 정합성 | 초안 내부 대조 | 흐름 절, 실패 문단, 중복 문단, ADR, 지표 절을 서로 대조 | 실패 허용의 분모가 "고지서"여서 발행 누락이 빠졌고 지표 절의 "청구 확정 건"과 어긋남. 분모를 청구 확정 건으로 맞춤. 나머지는 어긋남 없음 | 교정 |
+| V-35 | 응답이 없는 이유는 요청 유실과 처리 뒤 응답 유실 두 가지이고 호출자에게 똑같이 보임 | [I3] | 2026-12-27 HTML을 내려받아 본문 대조 | 두 경우를 나란히 놓은 구성과 "똑같은 무응답"은 원문의 두 서술에서 이끈 설명. "이유가 둘"은 사업자가 처리했는지를 기준으로 나눈 것 | 확정 |
+| V-36 | 키가 중복을 막는 것은 받는 쪽이 키와 결과를 저장하기 때문이고, 지운 뒤에는 새 요청과 구분하지 못함 | [I4], [I6] | 원문 대조 | 저장과 재확인은 원문. 지운 뒤 구분하지 못한다는 문장은 저장에 기대는 원리에서 이끈 추론. Resend와 AWS는 결과를 돌려주고 NHN은 실패로 처리하므로 본문은 "다시 처리하지 않는다"로 씀 | 확정 |
+| V-37 | 사업자가 붙인 번호는 받지 못한 응답 안에 있고, 호출자가 넣은 값으로 내역을 찾을 수 있음 | [I5] | NHN 문서의 발송 응답(requestId)과 메시지 리스트 조회 파라미터 대조 | 정확. 조회에는 일시 범위 같은 필수 조건이 함께 필요하며 본문에는 쓰지 않음 | 확정 |
+| V-38 | Resend는 24시간 보관과 처음 결과 반환, NHN 알림톡은 10분 동안 같은 키를 실패 처리 | [I5], [I6] | 2026-12-27 원문을 내려받아 대조 | 정확. 새 키로 보내면 중복이 된다는 문장은 두 서술에서 이끈 판단 | 확정 |
+| V-39 | Square는 연결된 주문의 품목, 세금, 할인을 고치지 못하고 청구서를 취소해야 함 | [SQ1] | 원문 대조 | 정확. 원문 대상은 Invoices API의 주문 금액 필드 | 확정 |
+| V-40 | 24시간과 10분은 72시간 창보다 짧음 | V-29, V-38 | 계산 | 정확 | 확정 |
+| V-41 | 결과를 기다리는 사람이 없으면 비동기로 처리할 수 있음 | [BG1] | 2026-12-27 HTML을 내려받아 대조 | 원문은 백그라운드 작업의 기준. 본문의 "실시간"은 요청받은 자리에서 바로 답한다는 뜻으로 정의해 씀 | 확정 |
+| V-42 | 실시간, 비동기, 배치는 서로 다른 질문의 답이라 함께 씀 | [BG1], [SB1], [Q1] | 원문의 기준을 세 질문으로 다시 묶음 | 세 질문의 구성은 이 글의 판단. 원문이 이 셋을 이렇게 나누지는 않음 | 확정 (이 글의 정리) |
+| V-43 | "배치는 양이 많아서가 아니라 재료가 마감 때 모이기 때문", "큐는 일이 느려서가 아니라 ..." | [SB1], [BG1] | 원문 대조 | 일반 규칙으로는 틀림. 양이 많은 것도 배치의 이유이고, 오래 걸리는 것도 비동기의 이유. "이 사례에서"로 좁히고 다른 이유를 함께 씀 | 교정 |
+| V-44 | 사례 표의 네 단계와 방식 | 초안 내부 대조 | 흐름 절, 첫 설계, ADR, 맺음과 대조 | 꾸민 사례의 설계 선택. 도달 확인과 다시 보내기 버튼은 첫 설계에 없는 범위이며 버튼은 본문이 가정이라고 밝힘 | 확정 |
+| V-45 | 키를 지운 뒤의 재시도는 새 요청으로 처리될 수 있음 (그림) | [I2], [I4] | V-36과 같은 원리, V-15에서 대조한 Stripe 문서의 지운 키 처리 | 정확. 받는 쪽의 구현에 따라 다르므로 "수 있음"으로 씀. 기간 값은 그림에 넣지 않음 | 확정 |
 
 ## 응집 점검 기록
 - 예고 사슬: 이름 {지켜야 할 약속 | 경계와 대가 | 이유와 반증} → 도입부 예고와 소제목 전부 일치. `###` 여섯 개와 맺음 절은 이름 대상이 아니라 스크립트의 "이름에 없는 소제목" 출력은 정상.
@@ -150,3 +170,7 @@
 - 3차 손본 곳: 실패 종류 문단을 "0%라고" 앞에서 분리하고 종류를 나누는 문장에 주어를 둠 / Bounce 설명 문장을 둘로 나눔 / 첫 설계의 "만들고"를 "발행하고"로, "고지서 사업자"를 "발송 사업자"로 통일 / 두 중복을 "앞의 것, 뒤의 것" 대신 "중복 발송"과 "이중 청구"로 지칭 / Stripe의 청구서에 (invoice)를 붙여 이 글의 청구, 고지서와 구분 / 경계 문단의 "앞의 다섯 단계"가 가리키는 대상을 명시
 - 3차 손대지 않기로 한 곳: 도입부 첫 문단 6문장은 한 흐름(요청, 리뷰 설정, 사례 설명)이라 유지 / 맺음의 6문장 문단은 기존 판단대로 유지 / "고지서의 중복은 두 가지입니다"는 바로 뒤에서 두 중복을 대비하는 우산 문장이라 유지 / "300만 건"과 ADR의 "300만 장"은 ADR 코드 블록과 제목을 건드리지 않으려고 유지(본문이 고지서 수라고 밝힘)
 - 3차 사람 결정 대기: 없음
+- 4차 점검(#163, 발송 내역 조회와 idempotency key 설명 교체): 예고 사슬 {지켜야 할 약속 | 경계와 대가 | 이유와 반증}은 변경 없음. 고친 곳은 "이 패턴으로 무엇을 잃나" 절 안. 배열은 무응답의 원인, 조회와 우리 번호, 재조회와 업무 판단, 키의 원리, 회사 예시 순. "대사"라는 말은 본문에서 모두 빠졌고 기대는 문장 없음. 그림 두 장 추가(자체 작성 인라인 SVG, 새 사실 없음)
+- 4차 손본 곳: 키의 원리 문단이 8문장이라 "요청이 사라졌던" 앞에서 둘로 나눔. cohesion_check.py가 남긴 6문장 플래그 가운데 "무슨 일이" 문단은 조회와 우리 번호라는 한 주제라 유지
+- 5차 점검(#163, "큐와 배치가 애초에 필요한가" 추가): 예고 사슬 {지켜야 할 약속 | 경계와 대가 | 이유와 반증}과 질문 여섯 개는 변경 없음. 새 내용은 "이 패턴으로 무엇을 잃나" 절 맨 앞에 두고 새 소제목을 만들지 않음. 배열은 세 질문(원리), 그림, 사례 표, 이 사례의 이유. 겹치던 "큐를 고른 이유" 문장은 "그래서 이 사례에는 큐가 남습니다"로 줄임. ADR 맥락에 기다리는 사람이 없다는 전제 한 줄 추가. 그림 두 장 추가(자체 작성 인라인 SVG, 새 사실 없음)
+- 5차 손대지 않기로 한 곳: cohesion_check.py의 6문장 플래그(도입부, 조회 문단, 그림 블록, 맺음)는 각각 한 주제라 유지. 나열 3항목(세 질문)은 앞 문단이 우산 문장
