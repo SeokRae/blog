@@ -1,0 +1,230 @@
+---
+layout: post
+date: 2026-12-27
+title: "아키텍트가 된 내가 지금 내 설계를 리뷰한다면"
+subtitle: "고지서 300만 건을 보내 달라는 요청 앞에서, 먼저 떠오른 설계에 여섯 번 되묻기"
+tags: [아키텍처, 설계, 운영]
+---
+
+"월말에 고지서 300만 건을 보내는 시스템을 만들어 주세요." 이런 요청을 받으면 큐와 배치부터 떠올리기 쉽습니다. 이 글은 그 첫 설계를 아키텍트가 리뷰하는 상상입니다. 리뷰어는 몇 년 뒤 기술사 자격을 따고 아키텍트가 된 저입니다. 자격도 리뷰어도 상상 속의 설정이에요. 여기서 고지서는 통신비나 전기료 같은 후불 요금 고지서입니다. 사례와 수치는 설명하려고 꾸민 것입니다.
+
+리뷰어는 정답 구조 대신 질문을 던집니다. 질문은 먼저 **지켜야 할 약속**을 묻습니다. 다음으로 **경계와 대가**를, 마지막으로 **이유와 반증**을 묻습니다. 반증은 선택이 틀렸다는 것을 보여 주는 증거를 말해요.
+
+질문의 순서는 인프런 강의 "AI 시대, 개발자여 아키텍트로 오라! - 소프트웨어 아키텍처 설계의 원칙과 실전"(코딩하는기술사)의 흐름을 따랐습니다. 강의를 요약하지는 않고, 같은 순서를 꾸민 사례 하나에 적용해 봤습니다. 질문에 앞서 고지서 한 장이 거치는 흐름부터 짚습니다.
+
+<style>.arch-map th,.arch-map td{word-break:keep-all;padding-left:.5em;padding-right:.5em;}</style>
+
+| 질문 | 강의에서 다루는 주제 | 이 글의 절 |
+|---|---|---|
+| 언제까지, 몇 건이 실패해도 되나 | 품질 요구사항 | 지켜야 할 약속 |
+| 무엇이 바뀌면 설계가 바뀌나 | 트레이드오프와 드라이버 | 지켜야 할 약속 |
+| 어떤 변경을 한곳에 가두나 | 모듈성과 스타일 | 경계와 대가 |
+| 이 패턴으로 무엇을 잃나 | 패턴 | 경계와 대가 |
+| 반년 뒤에도 이유를 알 수 있나 | 뷰, 결정 기록, 평가 | 이유와 반증 |
+| 틀렸다는 것을 무엇으로 아나 | 모니터링과 배포 | 이유와 반증 |
+{: .arch-map}
+
+실전 사례 설계, Redis와 Kafka, 아키텍트의 성장과 리더십도 강의 주제지만 이 글에서는 다루지 않습니다. 아키텍처의 정의는 [코드가 싸지면 아키텍처는 무엇을 지키나]({{ site.baseurl }}/2026/12/06/architecture-when-code-is-cheap.html)에서 다뤘으므로 되풀이하지 않습니다.
+
+## 고지서는 어떻게 태어나고 끝나나
+
+"보낸다"는 고지서의 일생에서 한 대목입니다. 이 사례의 흐름은 이렇게 가정합니다.
+
+1. **청구 확정**: 사용량과 계약으로 금액을 계산하고 마감합니다.
+2. **고지서 발행**: 번호, 금액, 납부기한, 양식을 고정합니다.
+3. **발송**: 채널을 골라 보냅니다. 고지서 한 장을 여러 번 보낼 수 있습니다.
+4. **도달 확인**: 전달, 반송, 무응답을 구분합니다. 반송되면 3번으로 돌아가 다시 보내거나 채널을 바꿉니다.
+5. **납부 확인**: 입금과 고지서를 맞추고, 미납이면 독촉합니다. 금액이 틀렸으면 2번으로 돌아가 정정 고지서를 새로 발행합니다.
+
+발행한 고지서는 고치지 않고 정정하기로 합니다. Stripe의 청구서(invoice) 기능도 확정(finalize)한 청구서의 금액을 고치지 못하게 합니다. 바로잡을 때는 새 청구서로 바꾸거나 감액 문서(credit note)를 발행합니다.[^stripe-invoice] 그래서 **청구, 고지서, 발송은 서로 다른 대상입니다.** 청구 한 건의 고지서는 다시 발행될 수 있고, 고지서 한 장은 여러 번 발송될 수 있습니다.
+
+첫 설계는 이렇게 가정하겠습니다. 배치가 월말에 청구가 확정된 대상을 읽어 큐에 넣습니다. 소비자 여러 개가 큐에서 꺼내 고지서를 발행하고, 외부 발송 사업자를 호출합니다. 위 흐름에서 발행과 발송만 다루고, 도달 확인과 납부 확인은 없습니다. 코드는 컨트롤러, 서비스, 저장소 계층으로 나눕니다.
+
+## 지켜야 할 약속
+
+### 언제까지, 몇 건이 실패해도 되나
+
+첫 설계는 "300만 건을 보낸다"에서 출발합니다. 리뷰어는 이 문장이 아직 요구사항이 아니라고 말합니다. 언제까지 보내야 하는지, 몇 건이 실패해도 되는지가 없기 때문입니다.
+
+카네기멜런 대학 SEI의 품질 속성 워크숍 보고서는 품질 요구를 시나리오로 다듬습니다. 시나리오에 적는 여섯 가지 중 하나가 response measure, 즉 응답을 평가할 측정값입니다.[^qaw] 고지서 사례에서는 **마감 창**과 **실패 허용**이 그 값입니다. 마감 창은 발송을 시작해 끝낼 때까지 쓸 수 있는 시간이고, 실패 허용은 보내지 못해도 되는 비율입니다.
+
+마감 창은 납부기한에서 거꾸로 구합니다. "300만 건"은 발송 횟수가 아니라 고지서 수입니다. 날짜는 모두 꾸몄습니다.
+
+- 발송 시작: 5월 28일 0시 (청구 확정 뒤)
+- 납부기한: 6월 14일 24시
+- 안내 기간: 고객이 받고 나서 납부할 때까지 보장할 14일
+- 재발송 시간: 반송된 고지서를 다시 보낼 1일
+
+납부기한에서 14일을 빼면 6월 1일 0시입니다. 재발송 시간 하루를 더 빼면 5월 31일 0시입니다. 첫 발송은 이때까지 끝나야 하므로 마감 창은 72시간입니다. 이 계산은 이메일이나 앱 알림 같은 전자 발송을 가정하므로, 우편이라면 반송 확인에 걸리는 시간을 따져 재발송 시간을 다시 잡아야 합니다. 안내 기간의 법적 요건은 확인하지 않았습니다.
+
+창이 달라지면 같은 300만 건이 다른 문제가 됩니다. 8시간과 2시간은 비교하려고 넣은 값입니다. 첫 발송만 고르게 보낸다고 치고, 재시도와 장애 여유는 뺐습니다.
+
+| 마감 창 | 필요한 처리 속도 |
+|---|---|
+| 72시간 | 초당 약 12건 |
+| 8시간 | 초당 약 104건 |
+| 2시간 | 초당 약 417건 |
+
+실패는 먼저 종류를 나눠야 합니다. 청구는 확정됐는데 고지서가 없는 발행 누락, 보냈지만 닿지 않은 반송, 닿았지만 청구액이 틀린 금액 오류로 나눕니다. 이 사례의 실패 허용은 청구 확정 건 가운데 마감 창 안에 고지서를 발송하지 못한 비율로 둡니다. 발송은 사업자가 접수한 것까지로 셉니다. 0.1%면 3,000건, 0.01%면 300건입니다.
+
+0%라고 답하고 싶을 수 있습니다. Google의 SRE 책은 목표를 100% 지키라고 요구하는 것이 "both unrealistic and undesirable"이라고 씁니다. 대신 목표를 놓쳐도 되는 비율을 미리 정해 둡니다.[^sre-slo]
+
+"보냈다"의 뜻도 정해야 합니다. 이메일 서비스인 Amazon SES를 예로 들면, Send는 발송 요청이 성공했고 SES가 전달을 시도한다는 뜻입니다. Delivery는 수신 메일 서버에 전달했다는 뜻이고, Bounce는 수신 메일 서버의 영구 거절을 뜻합니다. SES가 재시도를 그만둔 일시 반송도 여기에 들어갑니다.[^ses-event] 첫 설계가 사업자 호출의 성공을 "발송 완료"로 저장하면, 재는 것은 Send 쪽이고 반송은 보이지 않습니다.
+
+금액이 틀린 고지서는 전달에 성공해도 실패입니다. Google의 SRE 워크북은 청구 파이프라인의 정확성 오류가 과다 청구나 과소 청구로 이어질 수 있다고 적습니다.[^sre-pipeline] 그래서 약속은 접수, 전달, 정확성 가운데 무엇을 말하는지까지 적어야 합니다. 고지서의 법적 도달 요건은 이 글에서 확인하지 않았습니다.
+
+### 무엇이 바뀌면 설계가 바뀌나
+
+약속에 값이 붙으면 요구사항 목록이 늘어납니다. 첫 설계는 그 목록을 모두 같은 무게로 받습니다. 큐로 부하를 견디고, 화면에서 진행률을 보여 주고, 양식도 자유롭게 바꾸게 합니다. 리뷰어는 목록을 다 받기 전에 묻습니다. 어느 값이 바뀌면 구조를 다시 그려야 합니까?
+
+SEI의 아키텍처 평가 기법 ATAM은 그런 자리를 sensitivity point라고 부릅니다. 특정 품질 속성의 결과를 크게 좌우하는 구조상의 성질입니다. 그 성질이 둘 이상의 속성을 함께 흔들면 tradeoff point입니다.[^atam] 고지서 사례에서 저는 세 값을 후보로 둡니다. 마감 창, 발송 사업자의 속도와 일일 한도, 중복 발송을 허용하는지입니다.
+
+발송 사업자의 한도는 내 코드 밖에 있는 설계 입력입니다. SES는 계정과 리전마다 24시간 발송 한도와 초당 발송 속도를 둡니다. 24시간 한도를 넘는 호출은 거절합니다.[^ses-quota] 300만 건을 72시간에 보내려면 하루 100만 건을 받아 줘야 합니다. 사업자의 하루 한도가 그보다 낮으면, 소비자를 아무리 늘려도 마감을 지키지 못합니다.
+
+아직 모르는 값도 있습니다. ATAM 보고서는 내린 결정뿐 아니라 아직 내리지 않은 핵심 결정도 표시해 두라고 씁니다.[^atam] 그래서 리뷰어는 빈칸을 추측으로 채우지 말고 "안 정함"이라고 적게 합니다. 고지서 사례는 전자 발송 안에서 어떤 채널과 사업자를 쓸지가 지금도 안 정함입니다.
+
+**여기까지 제가 하려던 이야기는** 이렇습니다. "300만 건을 보낸다"에는 납부기한에서 구한 마감 창과 실패 허용이 붙어야 합니다. 그리고 요구를 모두 받기 전에, 구조를 바꾸는 값을 먼저 찾아야 합니다. 다음 질문은 그 값이 바뀔 때 어디를 고치느냐입니다.
+
+## 경계와 대가
+
+### 어떤 변경을 한곳에 가두나
+
+첫 설계는 기술 계층으로 코드를 나눕니다. 컨트롤러, 서비스, 저장소입니다. 처리 순서를 따라 생성, 렌더링, 발송으로 나누는 방법도 쉽게 떠오릅니다. 리뷰어는 두 방법에 같은 질문을 던집니다. 발송 사업자가 바뀌면 파일 몇 곳을 고칩니까?
+
+Parnas는 1972년 논문에서 처리 흐름도를 출발점으로 모듈을 나누는 것은 거의 항상 틀렸다고 썼습니다. 대신 까다로운 결정과 바뀌기 쉬운 결정을 먼저 꼽아 보자고 제안합니다. 그리고 모듈마다 그 결정 하나를 다른 모듈에게서 숨깁니다.[^parnas]
+
+고지서 사례에서 바뀔 결정은 청구 계산 규칙, 발행 확정과 정정 규칙, 고지서 양식, 발송 채널과 사업자, 재발송 규칙이라고 가정합니다. 고지서 흐름의 다섯 단계를 그대로 모듈로 삼지 않고, 이 결정을 기준으로 나눕니다. 재발송 규칙은 발송과 도달 확인에 걸치지만 판단은 한 모듈에 둡니다. 사업자 호출 방식과 오류 코드는 발송 어댑터 안에 가두고, 양식은 렌더링 모듈만 압니다.
+
+Cockburn의 Hexagonal Architecture도 같은 방향의 도구입니다. 실행 시점의 장치와 데이터베이스가 없어도 애플리케이션을 개발하고 검증할 수 있게 하려는 구조입니다.[^hex] 다만 경계는 무엇이 바뀔지에 대한 예측입니다. 목록이 틀리면 경계도 틀린 자리에 섭니다.
+
+### 이 패턴으로 무엇을 잃나
+
+첫 설계에서 큐를 고른 이유는 월말에 몰리는 일을 견디기 위해서입니다. 큐는 창구 앞의 대기 줄과 같아서, 몰린 일을 받아 두고 처리할 수 있는 속도로 내보냅니다. 리뷰어는 얻는 것은 인정하고, 큐 때문에 무엇을 떠안는지 묻습니다.
+
+떠안는 것은 적체, 중복, 순서입니다. 큐는 처리 속도를 늘려 주지 않습니다. 2시간 창이 약속인데 초당 100건밖에 못 보내면, 큐가 받아 둔 일은 마감 뒤에 나갑니다. 소비자를 늘려도 사업자 호출 속도를 제한하지 않으면 과부하가 하류로 옮겨 갑니다.[^queue] 대부분의 큐는 같은 메시지를 두 번 이상 전달할 수 있고, 순서를 언제나 지켜 주지도 않습니다.[^queue] 계속 실패하는 메시지는 따로 빼는 처리도 필요합니다.[^consumers]
+
+고지서의 중복은 두 가지입니다. 같은 고지서를 뜻하지 않게 두 번 보내는 중복 발송과, 한 청구에 유효한 고지서가 두 장 발행되는 이중 청구입니다. 막는 자리도 다릅니다. 중복 발송은 발송 건(고지서 번호와 발송 회차)에서, 이중 청구는 발행 건(청구 한 건에 유효한 고지서 하나)에서 막습니다. 반송 뒤의 재발송은 새 회차라서 중복이 아닙니다.
+
+첫 설계처럼 소비자가 발행과 발송을 함께 하면, 큐의 재전달이 두 중복을 모두 만들 수 있습니다. 이중 청구는 데이터베이스의 유일 제약으로 막을 수 있습니다.[^idem] 중복 발송은 다릅니다. 브로커의 exactly-once 기능도 소비자가 외부 시스템에 만드는 부수 효과를 제어하지 못합니다.[^idem] 사업자 호출은 데이터베이스 트랜잭션에 넣을 수 없기 때문입니다.
+
+대신 쓸 수 있는 방법은 발송 건마다 호출 전에 "보내는 중"을 기록하고, 호출한 뒤 "완료"로 바꾸는 것입니다. 그러면 "보내는 중"에 멈춘 건이 생깁니다. 보냈는지, 못 보냈는지, 다른 소비자가 처리 중인지 알 수 없는 건입니다.
+
+이런 건은 사업자 기록과 대사하거나 사람에게 넘겨야 합니다.[^idem] 대사는 두 쪽의 기록을 맞춰 보는 일입니다. 확인할 수단이 없으면 다시 보내거나(중복 위험) 그대로 둘지(누락 위험)를 골라야 합니다. 저는 이 선택이 개발자가 아니라 업무가 답할 질문이라고 봅니다.
+
+사업자가 idempotency key를 받으면 선택지가 달라집니다. idempotency key는 호출자가 붙이는 식별자로, 받는 쪽이 같은 요청의 재시도를 알아보게 합니다. 결제 API인 Stripe가 그런 예입니다. 다만 Stripe API v1은 키를 최소 24시간이 지난 뒤 지우고, 지운 키를 다시 쓰면 새 요청으로 처리합니다.[^stripe] 발송 사업자가 비슷하게 동작한다면, 72시간 창의 늦은 재시도는 중복이 될 수 있습니다. 그래서 키를 받는지뿐 아니라 얼마나 보관하는지도 물어야 합니다.
+
+**여기까지 제가 하려던 이야기는** 이렇습니다. 지켜야 할 약속에서 마감 창, 사업자 한도, 중복 허용 여부를 골랐습니다. 경계와 대가에서는 바뀔 결정을 모듈에 가두고, 큐의 적체와 두 가지 중복을 따졌습니다. 그런데 이 판단은 지금의 값에 기대고 있습니다. 값이 바뀐 뒤에 누가 이 판단을 다시 볼 수 있을까요?
+
+## 이유와 반증
+
+### 반년 뒤에도 이유를 알 수 있나
+
+첫 설계의 설명 자료는 상자와 화살표를 그린 그림 한 장입니다. 리뷰어는 묻습니다. 반년 뒤에 합류한 사람이 왜 큐를 썼는지 이 그림에서 알 수 있습니까?
+
+Kruchten은 4+1 뷰 논문에서 상자 하나가 프로세스인지, 소스인지, 컴퓨터인지 알기 어렵다고 지적하고, 관점을 나눠 적자고 제안합니다.[^kruchten] C4 model은 확대 단계를 나누되, 가치가 있는 단계만 그리라고 합니다.[^c4] 하지만 관점을 나눠 그려도 그림은 결과를 보여 줄 뿐, 버린 대안과 전제를 말해 주지 않습니다.
+
+Michael Nygard는 이유를 모르는 새 사람에게 두 선택만 남는다고 썼습니다. 결정을 무조건 받아들이거나, 무조건 바꾸는 것입니다. 그가 제안한 결정 기록(ADR)은 제목, 맥락, 결정, 상태, 결과를 한두 쪽에 적습니다.[^adr] 고지서 사례로 쓰면 이런 모양이 됩니다. 값은 모두 꾸민 것입니다.
+
+```markdown
+# 3. 발송 요청을 큐에 쌓고 속도를 제한해 보낸다
+
+상태: 승인
+
+## 맥락
+- 고지서 300만 장, 마감 창 72시간(납부기한에서 구함), 실패 허용 0.1%다.
+- 필요한 속도는 재시도를 빼고 초당 약 12건이다.
+- 전자 발송을 가정한다. 발송 사업자는 안 정함. 일일 한도는 하루 100만 건 이상이어야 한다.
+
+## 결정
+대상을 큐에 넣고, 소비자 전체의 호출 속도를 제한한다.
+
+## 결과
+- 좋음: 몰린 일을 받아 두고 사업자 한도 안에서 보낸다.
+- 나쁨: 중복 전달과 "보내는 중"에 멈춘 건을 처리해야 한다.
+- 중립: 사업자를 정하면 속도 제한 값을 다시 정한다.
+```
+
+이 기록에서 다시 쓰이는 부분은 맥락입니다. 납부기한이나 안내 기간이 바뀌어 마감 창이 2시간으로 줄면, 읽는 사람은 전제가 깨졌다는 것을 바로 압니다. 그때는 기록을 지우지 않고 대체됨(superseded)으로 표시해 새 결정을 가리킵니다.[^adr]
+
+ATAM도 지금은 괜찮은 결정을 가정과 함께 적고, 가정이 바뀌면 다시 정당화하게 합니다.[^atam] arc42 문서 틀은 중요하거나 위험한 결정을 근거와 함께 적으라고 합니다.[^arc42] 그래서 이유를 적을 때는, 그 결정이 언제 틀려지는지도 함께 적어야 합니다.
+
+### 틀렸다는 것을 무엇으로 아나
+
+첫 설계는 배포에서 끝납니다. 감시 화면에는 CPU와 메모리, 큐 길이를 올립니다. 리뷰어는 이 화면이 모두 정상인데 고지서가 마감을 넘기는 날을 묻습니다. 그날 무엇이 알려 줍니까?
+
+답은 첫 질문에서 정한 약속을 실패 종류별로 재는 것입니다. 청구 확정 건 중 고지서를 발행한 비율, 마감 창 안에 발송한 비율, 전달과 반송의 비율, 금액이 맞는 비율입니다. 분모를 청구 확정 건에서 시작해야 발행 누락이 보입니다. Google의 워크북은 파이프라인의 신선도 목표를 "정한 시간 안에 처리한 데이터의 비율" 같은 모양으로 적습니다.[^sre-pipeline] 정확성은 파이프라인에 들어온 레코드 중 맞는 값이 나온 비율로 잽니다.[^sre-impl] 단계마다 따로 재면 전체를 놓칩니다. 고지서를 받는 사람에게 의미 있는 것은 모든 단계를 지난 결과입니다.[^sre-pipeline]
+
+이 글에서는 자원과 서비스의 지표를 원인을 찾는 용도로 둡니다. latency, traffic, errors, saturation을 보는 방법이 있고, 자원마다 사용률, 포화, 오류를 보는 USE, 서비스마다 요청률, 오류, 소요 시간을 보는 RED가 있습니다.[^signals] 이 지표들은 왜 늦는지를 좁혀 줍니다. 약속을 어겼는지는 약속을 잰 지표가 말해 줍니다.
+
+약속을 재면 바꾸는 방법도 달라집니다. 저라면 고지서 양식을 바꿀 때 300만 건 전체에 바로 적용하지 않겠습니다. 일부에 정해진 시간 동안만 적용하고 평가하는 canary 배포를 쓰겠습니다.[^canary] 평가 기준도 정확성과 전달 결과입니다.
+
+**여기까지 제가 하려던 이야기는** 이렇습니다. 지켜야 할 약속을 정하고, 그 약속에 맞춰 경계와 대가를 골랐습니다. 이유와 반증에서는 결정의 전제를 기록하고, 약속을 재는 지표를 두었습니다. 전제는 선택이 언제 틀려지는지를 말하고, 지표는 지금 틀렸는지를 말합니다. 남은 것은 틀렸다는 신호를 받은 다음입니다.
+
+## 그래서 무엇을 배웠나
+
+지표가 약속을 어기면 설계를 고칩니다. 지표는 지켜지는데 고지서를 받는 쪽의 문제가 남는다면, 약속이 현실을 담지 못한 것입니다. 그때는 약속을 고칩니다. Google의 워크북도 서비스의 현실이 바뀌면 지표와 목표를 바꿔야 한다고 씁니다.[^sre-impl] 그래서 여섯 번째 질문은 첫 번째 질문으로 돌아갑니다. 언제까지, 몇 건이 실패해도 됩니까?
+
+<figure class="arch-loop-embed">
+<style>
+.arch-loop-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-loop-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-loop-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-loop-embed .al-box{fill:var(--box);stroke:var(--muted);stroke-width:1.5;}
+.arch-loop-embed .al-name{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;}
+.arch-loop-embed .al-sub{fill:var(--muted);font-size:13.5px;text-anchor:middle;}
+.arch-loop-embed .al-next{fill:none;stroke:var(--muted);stroke-width:1.5;}
+.arch-loop-embed .al-back{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4;}
+.arch-loop-embed .al-note{fill:var(--accent);font-size:14.5px;}
+.arch-loop-embed .al-head-next{fill:var(--muted);}
+.arch-loop-embed .al-head-back{fill:var(--accent);}
+.arch-loop-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 372" role="img" aria-label="약속에서 설계, 결정 기록, 지표로 이어지는 순환. 지표가 약속을 어기면 설계로 돌아가고, 약속이 현실을 못 담으면 약속으로 돌아간다.">
+<defs>
+<marker id="al-next-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="al-head-next" d="M0 0L10 5L0 10z"/></marker>
+<marker id="al-back-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="al-head-back" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect class="al-box" x="112" y="12" width="136" height="54" rx="8"/>
+<text class="al-name" x="180" y="45">약속</text>
+<path class="al-next" d="M180 66V108" marker-end="url(#al-next-head)"/>
+<rect class="al-box" x="112" y="110" width="136" height="54" rx="8"/>
+<text class="al-name" x="180" y="134">설계</text>
+<text class="al-sub" x="180" y="153">경계와 대가</text>
+<path class="al-next" d="M180 164V206" marker-end="url(#al-next-head)"/>
+<rect class="al-box" x="112" y="208" width="136" height="54" rx="8"/>
+<text class="al-name" x="180" y="241">결정 기록</text>
+<path class="al-next" d="M180 262V304" marker-end="url(#al-next-head)"/>
+<rect class="al-box" x="112" y="306" width="136" height="54" rx="8"/>
+<text class="al-name" x="180" y="339">지표</text>
+<path class="al-back" d="M112 333H98V137H110" marker-end="url(#al-back-head)"/>
+<text class="al-note" text-anchor="end"><tspan x="90" y="218">지표가 약속을</tspan><tspan x="90" y="236">어기면</tspan><tspan x="90" y="254">설계를 고침</tspan></text>
+<path class="al-back" d="M248 333H262V39H250" marker-end="url(#al-back-head)"/>
+<text class="al-note" text-anchor="start"><tspan x="270" y="170">약속이 현실을</tspan><tspan x="270" y="188">못 담으면</tspan><tspan x="270" y="206">약속을 고침</tspan></text>
+</svg>
+<figcaption>지표에서 나가는 점선 두 개가 설계와 약속으로 돌아갑니다.</figcaption>
+</figure>
+
+처음의 설계와 리뷰 뒤의 설계는 그림만 보면 크게 다르지 않을 수 있습니다. 큐도 배치도 남습니다. 달라진 것은 큐 옆에 붙은 문장들입니다. 마감 창은 몇 시간인지, 중복은 누가 판단하는지, 어떤 값이 바뀌면 이 결정을 버리는지입니다. 이 상상에서 제가 얻은 것은 새 패턴이 아닙니다. **아키텍트의 리뷰는 구조를 바꾸기 전에, 그 구조가 지키는 약속을 묻는 일입니다.**
+
+상상 속의 리뷰어를 기다릴 필요는 없습니다. 다음 설계에서는 큐를 그리기 전에 마감 창과 실패 허용부터 적어 보려 합니다. 답을 모르면 "안 정함"이라고 적겠습니다.
+
+[^qaw]: Mario R. Barbacci 외, *Quality Attribute Workshops (QAWs), Third Edition*, CMU/SEI-2003-TR-016. <https://www.sei.cmu.edu/documents/716/2003_005_001_14249.pdf>
+[^sre-slo]: Google, *Site Reliability Engineering*, "Service Level Objectives". <https://sre.google/sre-book/service-level-objectives/>
+[^stripe-invoice]: Stripe Documentation, "How invoicing works". <https://docs.stripe.com/invoicing/overview>; "Status transitions and finalization". <https://docs.stripe.com/invoicing/integration/workflow-transitions>
+[^ses-event]: AWS, Amazon SES Developer Guide, "Monitoring your email sending". <https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity.html>
+[^sre-pipeline]: Google, *The Site Reliability Workbook*, "Data Processing Pipelines". <https://sre.google/workbook/data-processing/>
+[^atam]: Rick Kazman, Mark Klein, Paul Clements, *ATAM: Method for Architecture Evaluation*, CMU/SEI-2000-TR-004. <https://www.sei.cmu.edu/documents/629/2000_005_001_13706.pdf>
+[^ses-quota]: AWS, Amazon SES Developer Guide, "Production access and sending limits in Amazon SES". <https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html>
+[^parnas]: D. L. Parnas, "On the Criteria To Be Used in Decomposing Systems into Modules", *Communications of the ACM* 15(12), 1972. 대학 서버의 사본으로 확인했습니다. <https://www.win.tue.nl/~wstomv/edu/2ip30/references/criteria_for_modularization.pdf>
+[^hex]: Alistair Cockburn, "Hexagonal Architecture". <https://alistair.cockburn.us/hexagonal-architecture/>
+[^queue]: Microsoft, Azure Architecture Center, "Queue-Based Load Leveling pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling>
+[^consumers]: Microsoft, Azure Architecture Center, "Competing Consumers pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers>
+[^idem]: Microsoft, Azure Architecture Center, "Idempotent Consumer pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer>
+[^stripe]: Stripe API Reference, "Idempotent requests". <https://docs.stripe.com/api/idempotent_requests>
+[^kruchten]: Philippe Kruchten, "The 4+1 View Model of Software Architecture", *IEEE Software* 12(6), 1995. arXiv의 저자 원고 사본으로 확인했습니다. <https://arxiv.org/abs/2006.04975>
+[^c4]: C4 model, "Diagrams". <https://c4model.com/diagrams>
+[^adr]: Michael Nygard, "Documenting Architecture Decisions", 2011. <https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions>
+[^arc42]: arc42 Documentation, "Section 9". <https://docs.arc42.org/section-9/>
+[^sre-impl]: Google, *The Site Reliability Workbook*, "Implementing SLOs". <https://sre.google/workbook/implementing-slos/>
+[^signals]: Google, *Site Reliability Engineering*, "Monitoring Distributed Systems" <https://sre.google/sre-book/monitoring-distributed-systems/>; Brendan Gregg, "The USE Method" <https://www.brendangregg.com/usemethod.html>; Grafana Labs, "The RED Method" <https://grafana.com/blog/the-red-method-how-to-instrument-your-services/>
+[^canary]: Google, *The Site Reliability Workbook*, "Canarying Releases". <https://sre.google/workbook/canarying-releases/>
