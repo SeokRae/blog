@@ -52,6 +52,9 @@
 - [SQ1] (외부) Square는 주문이 청구서에 연결되면 line_items, taxes, discounts처럼 금액에 영향을 주는 필드를 고치지 못하게 합니다. "To update these immutable fields, you must cancel the invoice, which also cancels the order." 출처: https://developer.squareup.com/docs/invoices-api/overview
 - [C1] (외부, 선택) CQRS는 "for most systems CQRS adds risky complexity." 출처: Martin Fowler, CQRS, https://martinfowler.com/bliki/CQRS.html
 
+- [BG1] (외부) 작업을 백그라운드로 돌릴지의 주된 기준은 "whether the task can run without user interaction and without requiring the UI to wait for completion"입니다. 예약 실행의 전형으로 batch-processing routines를, 백그라운드 작업의 예로 long-running workflows를 듭니다. 몰리는 요청에는 큐 기반 부하 평준화를 권합니다. 출처: Microsoft, Background jobs, https://learn.microsoft.com/en-us/azure/architecture/best-practices/background-jobs
+- [SB1] (외부) 배치는 "large volumes of information that is most efficiently processed without user interaction"의 처리이고, 대개 "time-based events (such as month-end calculations, notices, or correspondence)"를 포함합니다. 출처: https://docs.spring.io/spring-batch/reference/spring-batch-intro.html
+
 ### 질문 5. 반년 뒤에도 이유를 알 수 있나
 
 - [N1] (외부) 과거 결정의 이유를 모르는 새 사람에게 남는 선택은 "Blindly accept the decision."과 "Blindly change it."입니다. ADR의 항목은 Title, Context, Decision, Status, Consequences이고, 긍정, 부정, 중립 결과를 모두 적으며, 전체는 한두 쪽입니다. 바뀐 결정은 지우지 않고 superseded로 표시해 대체 결정을 가리킵니다. 출처: Michael Nygard, Documenting Architecture Decisions (2011), https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions
@@ -151,6 +154,11 @@
 | V-38 | Resend는 24시간 보관과 처음 결과 반환, NHN 알림톡은 10분 동안 같은 키를 실패 처리 | [I5], [I6] | 2026-12-27 원문을 내려받아 대조 | 정확. 새 키로 보내면 중복이 된다는 문장은 두 서술에서 이끈 판단 | 확정 |
 | V-39 | Square는 연결된 주문의 품목, 세금, 할인을 고치지 못하고 청구서를 취소해야 함 | [SQ1] | 원문 대조 | 정확. 원문 대상은 Invoices API의 주문 금액 필드 | 확정 |
 | V-40 | 24시간과 10분은 72시간 창보다 짧음 | V-29, V-38 | 계산 | 정확 | 확정 |
+| V-41 | 결과를 기다리는 사람이 없으면 비동기로 처리할 수 있음 | [BG1] | 2026-12-27 HTML을 내려받아 대조 | 원문은 백그라운드 작업의 기준. 본문의 "실시간"은 요청받은 자리에서 바로 답한다는 뜻으로 정의해 씀 | 확정 |
+| V-42 | 실시간, 비동기, 배치는 서로 다른 질문의 답이라 함께 씀 | [BG1], [SB1], [Q1] | 원문의 기준을 세 질문으로 다시 묶음 | 세 질문의 구성은 이 글의 판단. 원문이 이 셋을 이렇게 나누지는 않음 | 확정 (이 글의 정리) |
+| V-43 | "배치는 양이 많아서가 아니라 재료가 마감 때 모이기 때문", "큐는 일이 느려서가 아니라 ..." | [SB1], [BG1] | 원문 대조 | 일반 규칙으로는 틀림. 양이 많은 것도 배치의 이유이고, 오래 걸리는 것도 비동기의 이유. "이 사례에서"로 좁히고 다른 이유를 함께 씀 | 교정 |
+| V-44 | 사례 표의 네 단계와 방식 | 초안 내부 대조 | 흐름 절, 첫 설계, ADR, 맺음과 대조 | 꾸민 사례의 설계 선택. 도달 확인과 다시 보내기 버튼은 첫 설계에 없는 범위이며 버튼은 본문이 가정이라고 밝힘 | 확정 |
+| V-45 | 키를 지운 뒤의 재시도는 새 요청으로 처리될 수 있음 (그림) | [I2], [I4] | V-36과 같은 원리, V-15에서 대조한 Stripe 문서의 지운 키 처리 | 정확. 받는 쪽의 구현에 따라 다르므로 "수 있음"으로 씀. 기간 값은 그림에 넣지 않음 | 확정 |
 
 ## 응집 점검 기록
 - 예고 사슬: 이름 {지켜야 할 약속 | 경계와 대가 | 이유와 반증} → 도입부 예고와 소제목 전부 일치. `###` 여섯 개와 맺음 절은 이름 대상이 아니라 스크립트의 "이름에 없는 소제목" 출력은 정상.
@@ -164,3 +172,5 @@
 - 3차 사람 결정 대기: 없음
 - 4차 점검(#163, 발송 내역 조회와 idempotency key 설명 교체): 예고 사슬 {지켜야 할 약속 | 경계와 대가 | 이유와 반증}은 변경 없음. 고친 곳은 "이 패턴으로 무엇을 잃나" 절 안. 배열은 무응답의 원인, 조회와 우리 번호, 재조회와 업무 판단, 키의 원리, 회사 예시 순. "대사"라는 말은 본문에서 모두 빠졌고 기대는 문장 없음. 그림 두 장 추가(자체 작성 인라인 SVG, 새 사실 없음)
 - 4차 손본 곳: 키의 원리 문단이 8문장이라 "요청이 사라졌던" 앞에서 둘로 나눔. cohesion_check.py가 남긴 6문장 플래그 가운데 "무슨 일이" 문단은 조회와 우리 번호라는 한 주제라 유지
+- 5차 점검(#163, "큐와 배치가 애초에 필요한가" 추가): 예고 사슬 {지켜야 할 약속 | 경계와 대가 | 이유와 반증}과 질문 여섯 개는 변경 없음. 새 내용은 "이 패턴으로 무엇을 잃나" 절 맨 앞에 두고 새 소제목을 만들지 않음. 배열은 세 질문(원리), 그림, 사례 표, 이 사례의 이유. 겹치던 "큐를 고른 이유" 문장은 "그래서 이 사례에는 큐가 남습니다"로 줄임. ADR 맥락에 기다리는 사람이 없다는 전제 한 줄 추가. 그림 두 장 추가(자체 작성 인라인 SVG, 새 사실 없음)
+- 5차 손대지 않기로 한 곳: cohesion_check.py의 6문장 플래그(도입부, 조회 문단, 그림 블록, 맺음)는 각각 한 주제라 유지. 나열 3항목(세 질문)은 앞 문단이 우산 문장

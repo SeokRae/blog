@@ -99,7 +99,75 @@ Cockburn의 Hexagonal Architecture도 같은 방향의 도구입니다. 실행 �
 
 ### 이 패턴으로 무엇을 잃나
 
-첫 설계에서 큐를 고른 이유는 월말에 몰리는 일을 견디기 위해서입니다. 큐는 창구 앞의 대기 줄과 같아서, 몰린 일을 받아 두고 처리할 수 있는 속도로 내보냅니다. 리뷰어는 얻는 것은 인정하고, 큐 때문에 무엇을 떠안는지 묻습니다.
+잃는 것을 따지기 전에, 큐와 배치가 애초에 필요한지부터 묻습니다. 실시간, 비동기, 배치는 셋 중 하나를 고르는 선택지가 아닙니다. 서로 다른 질문의 답이라서 한 시스템에서 함께 쓸 수 있습니다.
+
+1. **요청한 사람이 그 자리에서 결과를 기다리나요?** 기다리면 요청받은 자리에서 바로 답하고(실시간), 아니면 비동기로 처리할 수 있습니다.[^bg]
+2. **일의 재료가 언제 다 모이나요?** 건마다 바로 있으면 건별로 처리하고, 마감해야 모이면 배치로 처리합니다.
+3. **받는 쪽이 몰리는 양을 감당하나요?** 감당하면 바로 보내고, 못 하면 큐에 쌓아 속도를 조절합니다.[^queue]
+
+<figure class="arch-gate-embed">
+<style>
+.arch-gate-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-gate-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-gate-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-gate-embed .ag-group{fill:none;stroke:var(--accent);stroke-width:1.5;}
+.arch-gate-embed .ag-box{fill:var(--box);stroke:var(--muted);stroke-width:1.2;}
+.arch-gate-embed .ag-q{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-gate-embed .ag-kind{fill:var(--accent);font-size:13.5px;text-anchor:middle;}
+.arch-gate-embed .ag-cond{fill:var(--muted);font-size:13px;text-anchor:middle;}
+.arch-gate-embed .ag-ans{fill:var(--ink);font-size:14px;font-weight:700;text-anchor:middle;}
+.arch-gate-embed .ag-plus{fill:var(--muted);font-size:20px;text-anchor:middle;}
+.arch-gate-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 404" role="img" aria-label="서로 다른 세 질문. 결과를 지금 기다리는지는 응답 방식을 정한다. 일의 재료가 언제 모이는지는 처리 단위를 정한다. 받는 쪽이 몰리는 양을 감당하는지는 유입 조절을 정한다. 세 답은 함께 쓴다.">
+<rect class="ag-group" x="10" y="4" width="340" height="116" rx="10"/>
+<text class="ag-q" x="180" y="29">결과를 지금 기다리나?</text>
+<text class="ag-kind" x="180" y="49">정하는 것: 응답 방식</text>
+<rect class="ag-box" x="20" y="60" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="98" y="80">기다린다</text>
+<text class="ag-ans" x="98" y="100">실시간 응답</text>
+<rect class="ag-box" x="184" y="60" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="262" y="80">기다리지 않는다</text>
+<text class="ag-ans" x="262" y="100">비동기</text>
+<text class="ag-plus" x="180" y="139">+</text>
+<rect class="ag-group" x="10" y="144" width="340" height="116" rx="10"/>
+<text class="ag-q" x="180" y="169">재료가 언제 다 모이나?</text>
+<text class="ag-kind" x="180" y="189">정하는 것: 처리 단위</text>
+<rect class="ag-box" x="20" y="200" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="98" y="220">건마다 바로</text>
+<text class="ag-ans" x="98" y="240">건별 처리</text>
+<rect class="ag-box" x="184" y="200" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="262" y="220">마감해야</text>
+<text class="ag-ans" x="262" y="240">배치</text>
+<text class="ag-plus" x="180" y="279">+</text>
+<rect class="ag-group" x="10" y="284" width="340" height="116" rx="10"/>
+<text class="ag-q" x="180" y="309">받는 쪽이 감당하나?</text>
+<text class="ag-kind" x="180" y="329">정하는 것: 유입 조절</text>
+<rect class="ag-box" x="20" y="340" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="98" y="360">감당한다</text>
+<text class="ag-ans" x="98" y="380">바로 보냄</text>
+<rect class="ag-box" x="184" y="340" width="156" height="50" rx="7"/>
+<text class="ag-cond" x="262" y="360">못 한다</text>
+<text class="ag-ans" x="262" y="380">큐와 속도 조절</text>
+</svg>
+<figcaption>셋 중 하나를 고르지 않습니다. 세 질문에 따로 답하고, 답을 함께 씁니다.</figcaption>
+</figure>
+
+고지서의 일에 이 질문을 던지면 단계마다 답이 다릅니다. "다시 보내기" 버튼은 고객이 화면에서 누른다고 더 가정한 것입니다.
+
+<style>.arch-way th,.arch-way td{word-break:keep-all;padding-left:.4em;padding-right:.4em;}.arch-way th:nth-child(1){width:24%;}.arch-way th:nth-child(2){width:28%;}</style>
+
+| 단계 | 방식 | 이유 |
+|---|---|---|
+| 청구 확정 | 배치 | 한 달 사용량이 다 모여야 금액이 정해집니다 |
+| 발행과 발송 | 비동기와 큐 | 화면 앞에서 기다리는 사람이 없고, 발송 사업자에 속도 한도가 있습니다 |
+| 도달 확인 | 비동기, 배치로 보완 | 결과가 나중에 오고, 오지 않은 건은 모아서 조회합니다 |
+| 고객이 누른 다시 보내기 | 접수는 실시간, 발송은 비동기 | 고객은 접수됐는지만 바로 알면 됩니다 |
+{: .arch-way}
+
+이 사례에서 배치를 쓰는 이유는 금액의 재료가 마감 때 모이기 때문입니다. 큐를 쓰는 이유는 기다리는 사람이 없고 받는 쪽에 한도가 있기 때문입니다. 다른 이유도 있습니다. 처리할 양이 많아 묶으려고 배치를 쓰기도 하고,[^spring-batch] 일이 오래 걸려 응답과 떼려고 비동기로 돌리기도 합니다.[^bg]
+
+그래서 이 사례에는 큐가 남습니다. 큐는 창구 앞의 대기 줄과 같아서, 몰린 일을 받아 두고 처리할 수 있는 속도로 내보냅니다. 리뷰어는 얻는 것은 인정하고, 큐 때문에 무엇을 떠안는지 묻습니다.
 
 떠안는 것은 적체, 중복, 순서입니다. 큐는 처리 속도를 늘려 주지 않습니다. 2시간 창이 약속인데 초당 100건밖에 못 보내면, 큐가 받아 둔 일은 마감 뒤에 나갑니다. 소비자를 늘려도 사업자 호출 속도를 제한하지 않으면 과부하가 하류로 옮겨 갑니다.[^queue] 대부분의 큐는 같은 메시지를 두 번 이상 전달할 수 있고, 순서를 언제나 지켜 주지도 않습니다.[^queue] 계속 실패하는 메시지는 따로 빼는 처리도 필요합니다.[^consumers]
 
@@ -217,6 +285,53 @@ Cockburn의 Hexagonal Architecture도 같은 방향의 도구입니다. 실행 �
 
 요청이 사라졌던 경우에는 받는 쪽에 키가 없으므로 그때 처리합니다. 응답이 사라졌던 경우에는 키가 남아 있으므로 또 보내지 않습니다. 그래서 호출자는 두 경우를 가르지 못해도 같은 키로 다시 요청할 수 있습니다. 다만 이 기억에는 기한이 있습니다. 받는 쪽이 키를 지우면, 늦게 온 재시도를 새 요청과 구분할 수 없습니다.
 
+<figure class="arch-key-embed">
+<style>
+.arch-key-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-key-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-key-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-key-embed .ak-axis{fill:none;stroke:var(--muted);stroke-width:1.5;}
+.arch-key-embed .ak-kept{fill:none;stroke:var(--accent);stroke-width:5;}
+.arch-key-embed .ak-tie{fill:none;stroke:var(--muted);stroke-width:1;}
+.arch-key-embed .ak-dot{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-key-embed .ak-box{fill:var(--box);stroke:var(--muted);stroke-width:1.5;}
+.arch-key-embed .ak-late{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-key-embed .ak-name{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-key-embed .ak-sub{fill:var(--muted);font-size:13.5px;text-anchor:middle;}
+.arch-key-embed .ak-head{fill:var(--muted);}
+.arch-key-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 386" role="img" aria-label="위에서 아래로 흐르는 시간. 첫 요청에서 받는 쪽이 키를 저장한다. 기한 안의 재시도는 다시 처리하지 않는다. 기한이 지나면 키를 지운다. 그 뒤의 재시도는 새 요청으로 처리될 수 있다.">
+<defs>
+<marker id="ak-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ak-head" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="ak-sub" x="36" y="16">시간</text>
+<path class="ak-axis" d="M36 24V376" marker-end="url(#ak-head)"/>
+<path class="ak-kept" d="M36 61V241"/>
+<circle class="ak-dot" cx="36" cy="61" r="6"/>
+<path class="ak-tie" d="M42 61H64"/>
+<rect class="ak-box" x="64" y="32" width="284" height="58" rx="8"/>
+<text class="ak-name" x="206" y="56">첫 요청</text>
+<text class="ak-sub" x="206" y="77">처리하고 키와 결과를 저장</text>
+<circle class="ak-dot" cx="36" cy="151" r="6"/>
+<path class="ak-tie" d="M42 151H64"/>
+<rect class="ak-box" x="64" y="122" width="284" height="58" rx="8"/>
+<text class="ak-name" x="206" y="146">기한 안의 재시도</text>
+<text class="ak-sub" x="206" y="167">다시 처리하지 않음</text>
+<circle class="ak-dot" cx="36" cy="241" r="6"/>
+<path class="ak-tie" d="M42 241H64"/>
+<rect class="ak-box" x="64" y="212" width="284" height="58" rx="8"/>
+<text class="ak-name" x="206" y="236">기한이 지남</text>
+<text class="ak-sub" x="206" y="257">받는 쪽이 키를 지움</text>
+<circle class="ak-dot" cx="36" cy="331" r="6"/>
+<path class="ak-tie" d="M42 331H64"/>
+<rect class="ak-late" x="64" y="302" width="284" height="58" rx="8"/>
+<text class="ak-name" x="206" y="326">그 뒤의 재시도</text>
+<text class="ak-sub" x="206" y="347">새 요청으로 처리될 수 있음</text>
+</svg>
+<figcaption>굵은 구간에서만 받는 쪽이 재시도를 알아봅니다.</figcaption>
+</figure>
+
 보관 기간과 응답은 회사마다 다릅니다. 이메일 서비스인 Resend는 키를 24시간 보관하고, 재시도에는 처음 보낸 결과를 돌려줍니다.[^resend] NHN Cloud의 알림톡은 10분 동안 같은 키의 요청을 실패로 처리합니다.[^nhn] 이 실패를 "안 보내졌다"로 읽고 새 키로 보내면 중복 발송이 됩니다. 두 기간 모두 72시간 창보다 짧습니다. 그래서 사업자를 고를 때 키를 얼마나 보관하는지, 우리 번호로 내역을 찾을 수 있는지를 함께 물어야 합니다.
 
 **여기까지 제가 하려던 이야기는** 이렇습니다. 지켜야 할 약속에서 마감 창, 사업자 한도, 중복 허용 여부를 골랐습니다. 경계와 대가에서는 바뀔 결정을 모듈에 가두고, 큐의 적체와 두 가지 중복을 따졌습니다. 그런데 이 판단은 지금의 값에 기대고 있습니다. 값이 바뀐 뒤에 누가 이 판단을 다시 볼 수 있을까요?
@@ -239,6 +354,7 @@ Michael Nygard는 이유를 모르는 새 사람에게 두 선택만 남는다�
 ## 맥락
 - 고지서 300만 장, 마감 창 72시간(납부기한에서 구함), 실패 허용 0.1%다.
 - 필요한 속도는 재시도를 빼고 초당 약 12건이다.
+- 발송 결과를 화면 앞에서 기다리는 사람은 없다.
 - 전자 발송을 가정한다. 발송 사업자는 안 정함. 일일 한도는 하루 100만 건 이상이어야 한다.
 
 ## 결정
@@ -324,6 +440,8 @@ ATAM도 지금은 괜찮은 결정을 가정과 함께 적고, 가정이 바뀌�
 [^ses-quota]: AWS, Amazon SES Developer Guide, "Production access and sending limits in Amazon SES". <https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html>
 [^parnas]: D. L. Parnas, "On the Criteria To Be Used in Decomposing Systems into Modules", *Communications of the ACM* 15(12), 1972. 대학 서버의 사본으로 확인했습니다. <https://www.win.tue.nl/~wstomv/edu/2ip30/references/criteria_for_modularization.pdf>
 [^hex]: Alistair Cockburn, "Hexagonal Architecture". <https://alistair.cockburn.us/hexagonal-architecture/>
+[^bg]: Microsoft, Azure Architecture Center, "Background jobs". <https://learn.microsoft.com/en-us/azure/architecture/best-practices/background-jobs>
+[^spring-batch]: Spring Batch Reference Documentation, "Spring Batch Introduction". <https://docs.spring.io/spring-batch/reference/spring-batch-intro.html>
 [^queue]: Microsoft, Azure Architecture Center, "Queue-Based Load Leveling pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling>
 [^consumers]: Microsoft, Azure Architecture Center, "Competing Consumers pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers>
 [^idem]: Microsoft, Azure Architecture Center, "Idempotent Consumer pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer>
