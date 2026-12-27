@@ -36,7 +36,7 @@ tags: [아키텍처, 설계, 운영]
 4. **도달 확인**: 전달, 반송, 무응답을 구분합니다. 반송되면 3번으로 돌아가 다시 보내거나 채널을 바꿉니다.
 5. **납부 확인**: 입금과 고지서를 맞추고, 미납이면 독촉합니다. 금액이 틀렸으면 2번으로 돌아가 정정 고지서를 새로 발행합니다.
 
-발행한 고지서는 고치지 않고 정정하기로 합니다. Stripe의 청구서(invoice) 기능도 확정(finalize)한 청구서의 금액을 고치지 못하게 합니다. 바로잡을 때는 새 청구서로 바꾸거나 감액 문서(credit note)를 발행합니다.[^stripe-invoice] 그래서 **청구, 고지서, 발송은 서로 다른 대상입니다.** 청구 한 건의 고지서는 다시 발행될 수 있고, 고지서 한 장은 여러 번 발송될 수 있습니다.
+발행한 고지서는 고치지 않고 정정하기로 합니다. Stripe의 청구서(invoice) 기능도 확정(finalize)한 청구서의 금액을 고치지 못하게 합니다. 바로잡을 때는 새 청구서로 바꾸거나 감액 문서(credit note)를 발행합니다.[^stripe-invoice] Square도 청구서에 연결된 주문의 품목, 세금, 할인을 고치지 못하게 하고, 바꾸려면 청구서를 취소하게 합니다.[^square] 그래서 **청구, 고지서, 발송은 서로 다른 대상입니다.** 청구 한 건의 고지서는 다시 발행될 수 있고, 고지서 한 장은 여러 번 발송될 수 있습니다.
 
 첫 설계는 이렇게 가정하겠습니다. 배치가 월말에 청구가 확정된 대상을 읽어 큐에 넣습니다. 소비자 여러 개가 큐에서 꺼내 고지서를 발행하고, 외부 발송 사업자를 호출합니다. 위 흐름에서 발행과 발송만 다루고, 도달 확인과 납부 확인은 없습니다. 코드는 컨트롤러, 서비스, 저장소 계층으로 나눕니다.
 
@@ -109,9 +109,115 @@ Cockburn의 Hexagonal Architecture도 같은 방향의 도구입니다. 실행 �
 
 대신 쓸 수 있는 방법은 발송 건마다 호출 전에 "보내는 중"을 기록하고, 호출한 뒤 "완료"로 바꾸는 것입니다. 그러면 "보내는 중"에 멈춘 건이 생깁니다. 보냈는지, 못 보냈는지, 다른 소비자가 처리 중인지 알 수 없는 건입니다.
 
-이런 건은 사업자 기록과 대사하거나 사람에게 넘겨야 합니다.[^idem] 대사는 두 쪽의 기록을 맞춰 보는 일입니다. 확인할 수단이 없으면 다시 보내거나(중복 위험) 그대로 둘지(누락 위험)를 골라야 합니다. 저는 이 선택이 개발자가 아니라 업무가 답할 질문이라고 봅니다.
+왜 알 수 없을까요? 호출자가 받는 단서는 응답뿐인데, 응답이 없는 이유가 둘이기 때문입니다. 요청이 가다가 사라지면 사업자는 아무것도 하지 않습니다. 사업자가 처리한 뒤 응답이 오다가 사라지면, 고지서는 이미 접수됐습니다. 호출자에게는 둘 다 똑같은 무응답입니다.[^aws-retry] 그래서 "응답이 없었다"를 "안 보내졌다"로 읽으면 안 됩니다.
 
-사업자가 idempotency key를 받으면 선택지가 달라집니다. idempotency key는 호출자가 붙이는 식별자로, 받는 쪽이 같은 요청의 재시도를 알아보게 합니다. 결제 API인 Stripe가 그런 예입니다. 다만 Stripe API v1은 키를 최소 24시간이 지난 뒤 지우고, 지운 키를 다시 쓰면 새 요청으로 처리합니다.[^stripe] 발송 사업자가 비슷하게 동작한다면, 72시간 창의 늦은 재시도는 중복이 될 수 있습니다. 그래서 키를 받는지뿐 아니라 얼마나 보관하는지도 물어야 합니다.
+<figure class="arch-lost-embed">
+<style>
+.arch-lost-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-lost-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-lost-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-lost-embed .ax-title{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-lost-embed .ax-who{fill:var(--muted);font-size:13.5px;text-anchor:middle;}
+.arch-lost-embed .ax-life{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4;}
+.arch-lost-embed .ax-msg{fill:none;stroke:var(--muted);stroke-width:1.5;}
+.arch-lost-embed .ax-lost{fill:none;stroke:var(--accent);stroke-width:2.5;}
+.arch-lost-embed .ax-label{fill:var(--ink);font-size:13.5px;text-anchor:middle;}
+.arch-lost-embed .ax-box{fill:var(--box);stroke:var(--muted);stroke-width:1.5;}
+.arch-lost-embed .ax-same{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-lost-embed .ax-head{fill:var(--muted);}
+.arch-lost-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 272" role="img" aria-label="두 경우의 비교. 왼쪽은 요청이 가다가 사라져 사업자가 처리하지 않았다. 오른쪽은 사업자가 접수했지만 응답이 오다가 사라졌다. 호출자에게는 둘 다 응답 없음으로 보인다.">
+<defs>
+<marker id="ax-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ax-head" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="ax-title" x="88" y="20">요청이 사라짐</text>
+<text class="ax-title" x="272" y="20">응답이 사라짐</text>
+<path class="ax-life" d="M180 8V202"/>
+<text class="ax-who" x="34" y="48">호출자</text>
+<text class="ax-who" x="140" y="48">사업자</text>
+<text class="ax-who" x="214" y="48">호출자</text>
+<text class="ax-who" x="320" y="48">사업자</text>
+<path class="ax-life" d="M34 58V202M140 58V202M214 58V202M320 58V202"/>
+<text class="ax-label" x="65" y="82">요청</text>
+<path class="ax-msg" d="M34 92H94" marker-end="url(#ax-head)"/>
+<path class="ax-lost" d="M100 85l14 14M114 85l-14 14"/>
+<rect class="ax-box" x="96" y="128" width="78" height="32" rx="6"/>
+<text class="ax-label" x="135" y="149">처리 안 함</text>
+<text class="ax-label" x="267" y="82">요청</text>
+<path class="ax-msg" d="M214 92H318" marker-end="url(#ax-head)"/>
+<rect class="ax-box" x="284" y="106" width="72" height="32" rx="6"/>
+<text class="ax-label" x="320" y="127">접수함</text>
+<text class="ax-label" x="291" y="166">응답</text>
+<path class="ax-msg" d="M320 176H264" marker-end="url(#ax-head)"/>
+<path class="ax-lost" d="M244 169l14 14M258 169l-14 14"/>
+<rect class="ax-same" x="20" y="214" width="320" height="48" rx="8"/>
+<text class="ax-title" x="180" y="244">호출자에게는 둘 다 "응답 없음"</text>
+</svg>
+<figcaption>사업자에게 일어난 일은 다르지만 호출자가 받는 것은 같습니다.</figcaption>
+</figure>
+
+무슨 일이 있었는지는 처리하는 쪽이 압니다. 그래서 이런 건은 다시 보내기 전에 사업자의 발송 내역부터 조회합니다. 문제는 무엇으로 찾느냐입니다. 사업자가 붙인 번호는 받지 못한 응답 안에 있습니다. 그래서 보낼 때 고지서 번호와 발송 회차를 함께 넣고, 그 값으로 찾을 수 있어야 합니다. NHN Cloud의 알림톡 API는 호출자가 넣은 값으로 발송 내역을 찾게 해 줍니다.[^nhn]
+
+내역에 없다고 바로 다시 보내지는 않습니다. 아직 처리 중일 수 있으므로 잠시 뒤 다시 조회합니다. 언제까지 조회할지는 마감 창에서 거꾸로 정합니다. 그때까지도 모르면 다시 보내거나(중복 위험) 그대로 둘지(누락 위험)를 골라야 합니다. 저는 이 선택이 개발자가 아니라 업무가 답할 질문이라고 봅니다.
+
+<figure class="arch-ask-embed">
+<style>
+.arch-ask-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-ask-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-ask-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-ask-embed .aq-box{fill:var(--box);stroke:var(--muted);stroke-width:1.5;}
+.arch-ask-embed .aq-pick{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-ask-embed .aq-name{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-ask-embed .aq-sub{fill:var(--muted);font-size:13.5px;text-anchor:middle;}
+.arch-ask-embed .aq-edge{fill:var(--muted);font-size:13.5px;}
+.arch-ask-embed .aq-line{fill:none;stroke:var(--muted);stroke-width:1.5;}
+.arch-ask-embed .aq-head{fill:var(--muted);}
+.arch-ask-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 462" role="img" aria-label="판단 흐름. 응답을 못 받으면 우리 번호로 발송 내역을 조회한다. 있으면 완료로 기록한다. 없으면 잠시 뒤 다시 조회한다. 정한 시각까지도 없으면 업무가 고른다. 다시 보내면 중복 위험이 있고 그대로 두면 누락 위험이 있다.">
+<defs>
+<marker id="aq-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="aq-head" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect class="aq-box" x="30" y="10" width="200" height="44" rx="8"/>
+<text class="aq-name" x="130" y="37">응답을 못 받음</text>
+<path class="aq-line" d="M130 54V88" marker-end="url(#aq-head)"/>
+<rect class="aq-box" x="30" y="90" width="200" height="54" rx="8"/>
+<text class="aq-name" x="130" y="113">발송 내역 조회</text>
+<text class="aq-sub" x="130" y="132">우리 번호로</text>
+<path class="aq-line" d="M230 117H268" marker-end="url(#aq-head)"/>
+<text class="aq-edge" x="234" y="110">있음</text>
+<rect class="aq-box" x="270" y="90" width="80" height="54" rx="8"/>
+<text class="aq-name" x="310" y="113">"완료"로</text>
+<text class="aq-name" x="310" y="132">기록</text>
+<path class="aq-line" d="M130 144V194" marker-end="url(#aq-head)"/>
+<text class="aq-edge" x="138" y="174">없음</text>
+<rect class="aq-box" x="30" y="196" width="200" height="54" rx="8"/>
+<text class="aq-name" x="130" y="219">다시 조회</text>
+<text class="aq-sub" x="130" y="238">잠시 뒤</text>
+<path class="aq-line" d="M230 223H310V146" marker-end="url(#aq-head)"/>
+<text class="aq-edge" x="246" y="216">있음</text>
+<path class="aq-line" d="M130 250V300" marker-end="url(#aq-head)"/>
+<text class="aq-edge" x="138" y="280">정한 시각까지 없음</text>
+<rect class="aq-pick" x="80" y="302" width="200" height="44" rx="8"/>
+<text class="aq-name" x="180" y="329">업무가 고른다</text>
+<path class="aq-line" d="M180 346V368H95V388" marker-end="url(#aq-head)"/>
+<path class="aq-line" d="M180 368H265V388" marker-end="url(#aq-head)"/>
+<rect class="aq-box" x="15" y="390" width="160" height="60" rx="8"/>
+<text class="aq-name" x="95" y="416">다시 보냄</text>
+<text class="aq-sub" x="95" y="437">중복 위험</text>
+<rect class="aq-box" x="185" y="390" width="160" height="60" rx="8"/>
+<text class="aq-name" x="265" y="416">그대로 둠</text>
+<text class="aq-sub" x="265" y="437">누락 위험</text>
+</svg>
+<figcaption>다시 보내기 전에 먼저 묻고, 끝까지 모를 때만 고릅니다.</figcaption>
+</figure>
+
+사업자가 idempotency key를 받으면 재시도가 쉬워집니다. idempotency key는 호출자가 붙이는 식별자로, 받는 쪽이 같은 요청의 재시도를 알아보게 합니다. 원리는 받는 쪽의 기억입니다. 받는 쪽은 키와 처리 결과를 저장해 두고, 같은 키가 다시 오면 새로 처리하지 않습니다.[^aws-retry]
+
+요청이 사라졌던 경우에는 받는 쪽에 키가 없으므로 그때 처리합니다. 응답이 사라졌던 경우에는 키가 남아 있으므로 또 보내지 않습니다. 그래서 호출자는 두 경우를 가르지 못해도 같은 키로 다시 요청할 수 있습니다. 다만 이 기억에는 기한이 있습니다. 받는 쪽이 키를 지우면, 늦게 온 재시도를 새 요청과 구분할 수 없습니다.
+
+보관 기간과 응답은 회사마다 다릅니다. 이메일 서비스인 Resend는 키를 24시간 보관하고, 재시도에는 처음 보낸 결과를 돌려줍니다.[^resend] NHN Cloud의 알림톡은 10분 동안 같은 키의 요청을 실패로 처리합니다.[^nhn] 이 실패를 "안 보내졌다"로 읽고 새 키로 보내면 중복 발송이 됩니다. 두 기간 모두 72시간 창보다 짧습니다. 그래서 사업자를 고를 때 키를 얼마나 보관하는지, 우리 번호로 내역을 찾을 수 있는지를 함께 물어야 합니다.
 
 **여기까지 제가 하려던 이야기는** 이렇습니다. 지켜야 할 약속에서 마감 창, 사업자 한도, 중복 허용 여부를 골랐습니다. 경계와 대가에서는 바뀔 결정을 모듈에 가두고, 큐의 적체와 두 가지 중복을 따졌습니다. 그런데 이 판단은 지금의 값에 기대고 있습니다. 값이 바뀐 뒤에 누가 이 판단을 다시 볼 수 있을까요?
 
@@ -211,6 +317,7 @@ ATAM도 지금은 괜찮은 결정을 가정과 함께 적고, 가정이 바뀌�
 [^qaw]: Mario R. Barbacci 외, *Quality Attribute Workshops (QAWs), Third Edition*, CMU/SEI-2003-TR-016. <https://www.sei.cmu.edu/documents/716/2003_005_001_14249.pdf>
 [^sre-slo]: Google, *Site Reliability Engineering*, "Service Level Objectives". <https://sre.google/sre-book/service-level-objectives/>
 [^stripe-invoice]: Stripe Documentation, "How invoicing works". <https://docs.stripe.com/invoicing/overview>; "Status transitions and finalization". <https://docs.stripe.com/invoicing/integration/workflow-transitions>
+[^square]: Square Developer Documentation, "Invoices API". <https://developer.squareup.com/docs/invoices-api/overview>
 [^ses-event]: AWS, Amazon SES Developer Guide, "Monitoring your email sending". <https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity.html>
 [^sre-pipeline]: Google, *The Site Reliability Workbook*, "Data Processing Pipelines". <https://sre.google/workbook/data-processing/>
 [^atam]: Rick Kazman, Mark Klein, Paul Clements, *ATAM: Method for Architecture Evaluation*, CMU/SEI-2000-TR-004. <https://www.sei.cmu.edu/documents/629/2000_005_001_13706.pdf>
@@ -220,7 +327,9 @@ ATAM도 지금은 괜찮은 결정을 가정과 함께 적고, 가정이 바뀌�
 [^queue]: Microsoft, Azure Architecture Center, "Queue-Based Load Leveling pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling>
 [^consumers]: Microsoft, Azure Architecture Center, "Competing Consumers pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers>
 [^idem]: Microsoft, Azure Architecture Center, "Idempotent Consumer pattern". <https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer>
-[^stripe]: Stripe API Reference, "Idempotent requests". <https://docs.stripe.com/api/idempotent_requests>
+[^aws-retry]: Malcolm Featonby, "Making retries safe with idempotent APIs", The Amazon Builders' Library. <https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/>
+[^nhn]: NHN Cloud, "알림톡 API v2.3 가이드". <https://docs.nhncloud.com/ko/Notification/KakaoTalk%20Bizmessage/ko/alimtalk-api-guide/>
+[^resend]: Resend Documentation, "Idempotency Keys". <https://resend.com/docs/dashboard/emails/idempotency-keys>
 [^kruchten]: Philippe Kruchten, "The 4+1 View Model of Software Architecture", *IEEE Software* 12(6), 1995. arXiv의 저자 원고 사본으로 확인했습니다. <https://arxiv.org/abs/2006.04975>
 [^c4]: C4 model, "Diagrams". <https://c4model.com/diagrams>
 [^adr]: Michael Nygard, "Documenting Architecture Decisions", 2011. <https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions>
