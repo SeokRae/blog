@@ -380,7 +380,7 @@ ATAM도 지금은 괜찮은 결정을 가정과 함께 적고, 가정이 바뀌�
 
 약속을 재면 바꾸는 방법도 달라집니다. 저라면 고지서 양식을 바꿀 때 300만 건 전체에 바로 적용하지 않겠습니다. 일부에 정해진 시간 동안만 적용하고 평가하는 canary 배포를 쓰겠습니다.[^canary] 평가 기준도 정확성과 전달 결과입니다.
 
-**여기까지 제가 하려던 이야기는** 이렇습니다. 지켜야 할 약속을 정하고, 그 약속에 맞춰 경계와 대가를 골랐습니다. 이유와 반증에서는 결정의 전제를 기록하고, 약속을 재는 지표를 두었습니다. 전제는 선택이 언제 틀려지는지를 말하고, 지표는 지금 틀렸는지를 말합니다. 남은 것은 틀렸다는 신호를 받은 다음입니다.
+**여기까지 제가 하려던 이야기는** 이렇습니다. 지켜야 할 약속을 정하고, 그 약속에 맞춰 경계와 대가를 골랐습니다. 이유와 반증에서는 결정의 전제를 기록하고, 약속을 재는 지표를 두었습니다. 전제는 선택이 언제 틀려지는지를 말하고, 지표는 지금 틀렸는지를 말합니다. 남은 것은 틀렸다는 신호를 받은 다음입니다. 실패한 뒤의 대처는 [고지서 300만 건, 실패한 다음을 설계하기]({{ site.baseurl }}/2026/12/29/bill-sending-failure.html)에서 잇습니다.
 
 ## 그래서 무엇을 배웠나
 
@@ -426,7 +426,63 @@ ATAM도 지금은 괜찮은 결정을 가정과 함께 적고, 가정이 바뀌�
 <figcaption>지표에서 나가는 점선 두 개가 설계와 약속으로 돌아갑니다.</figcaption>
 </figure>
 
-처음의 설계와 리뷰 뒤의 설계는 그림만 보면 크게 다르지 않을 수 있습니다. 큐도 배치도 남습니다. 달라진 것은 큐 옆에 붙은 문장들입니다. 마감 창은 몇 시간인지, 중복은 누가 판단하는지, 어떤 값이 바뀌면 이 결정을 버리는지입니다. 이 상상에서 제가 얻은 것은 새 패턴이 아닙니다. **아키텍트의 리뷰는 구조를 바꾸기 전에, 그 구조가 지키는 약속을 묻는 일입니다.**
+처음의 설계와 리뷰 뒤의 설계는 그림만 보면 크게 다르지 않을 수 있습니다. 큐도 배치도 남습니다. 몇 가지 일은 자리를 옮깁니다. 발행은 배치가 맡고, 보낼 일은 데이터베이스에 먼저 남긴 뒤 큐로 옮기며, 작업자는 발송만 합니다. 그러면 큐가 같은 메시지를 다시 전달해도 고지서가 새로 발행되지 않습니다. 큐로 옮기다가 멈춰도 보낼 일은 데이터베이스에 남아 다시 옮길 수 있습니다. 중복 발송은 여전히 따로 막아야 합니다. 더 크게 달라진 것은 구조 옆에 붙은 문장들입니다. 마감 창은 몇 시간인지, 중복은 누가 판단하는지, 어떤 값이 바뀌면 이 결정을 버리는지입니다. 이 상상에서 제가 얻은 것은 새 패턴이 아닙니다. **아키텍트의 리뷰는 구조를 바꾸기 전에, 그 구조가 지키는 약속을 묻는 일입니다.**
+
+<figure class="arch-diff-embed">
+<style>
+.arch-diff-embed{margin:2em 0;padding:1em .5em;border:1px solid rgba(31,111,208,0.18);border-radius:10px;background:#fbfcfe;--ink:#1b2a41;--muted:#54667e;--accent:#1f6fd0;--box:#ffffff;}
+[data-theme="dark"] .arch-diff-embed{background:#0c1524;border-color:rgba(153,186,255,0.14);--ink:#e6eefc;--muted:#98abc9;--accent:#68b6ff;--box:#12213a;}
+.arch-diff-embed svg{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.arch-diff-embed .ad-title{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-diff-embed .ad-box{fill:var(--box);stroke:var(--muted);stroke-width:1.5;}
+.arch-diff-embed .ad-moved{fill:var(--box);stroke:var(--accent);stroke-width:2;}
+.arch-diff-embed .ad-name{fill:var(--ink);font-size:15px;font-weight:700;text-anchor:middle;}
+.arch-diff-embed .ad-sub{fill:var(--muted);font-size:13px;text-anchor:middle;}
+.arch-diff-embed .ad-line{fill:none;stroke:var(--muted);stroke-width:1.5;}
+.arch-diff-embed .ad-split{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4;}
+.arch-diff-embed .ad-head{fill:var(--muted);}
+.arch-diff-embed figcaption{margin-top:0.75em;color:var(--muted);font-size:0.85em;text-align:center;word-break:keep-all;}
+</style>
+<svg viewBox="0 0 360 428" role="img" aria-label="리뷰 전후의 구성 비교. 리뷰 전에는 배치가 대상을 큐에 넣고, 소비자가 발행과 발송을 함께 한다. 리뷰 후에는 배치가 발행을 맡아 보낼 일을 데이터베이스에 먼저 남기면, 그 일이 큐로 옮겨지고, 작업자는 발송만 한다. 양쪽 모두 마지막에 발송 사업자를 호출한다.">
+<defs>
+<marker id="ad-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ad-head" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="ad-title" x="90" y="20">리뷰 전</text>
+<text class="ad-title" x="270" y="20">리뷰 후</text>
+<path class="ad-split" d="M180 8V420"/>
+<rect class="ad-box" x="12" y="34" width="156" height="54" rx="8"/>
+<text class="ad-name" x="90" y="57">배치</text>
+<text class="ad-sub" x="90" y="76">대상 읽기</text>
+<path class="ad-line" d="M90 88V196" marker-end="url(#ad-head)"/>
+<rect class="ad-box" x="12" y="198" width="156" height="54" rx="8"/>
+<text class="ad-name" x="90" y="230">큐</text>
+<path class="ad-line" d="M90 252V278" marker-end="url(#ad-head)"/>
+<rect class="ad-box" x="12" y="280" width="156" height="54" rx="8"/>
+<text class="ad-name" x="90" y="303">소비자</text>
+<text class="ad-sub" x="90" y="322">발행과 발송</text>
+<path class="ad-line" d="M90 334V360" marker-end="url(#ad-head)"/>
+<rect class="ad-box" x="12" y="362" width="156" height="54" rx="8"/>
+<text class="ad-name" x="90" y="394">발송 사업자</text>
+<rect class="ad-moved" x="192" y="34" width="156" height="54" rx="8"/>
+<text class="ad-name" x="270" y="57">배치</text>
+<text class="ad-sub" x="270" y="76">대상 읽기와 발행</text>
+<path class="ad-line" d="M270 88V114" marker-end="url(#ad-head)"/>
+<rect class="ad-moved" x="192" y="116" width="156" height="54" rx="8"/>
+<text class="ad-name" x="270" y="139">데이터베이스</text>
+<text class="ad-sub" x="270" y="158">고지서와 보낼 일</text>
+<path class="ad-line" d="M270 170V196" marker-end="url(#ad-head)"/>
+<rect class="ad-box" x="192" y="198" width="156" height="54" rx="8"/>
+<text class="ad-name" x="270" y="230">큐</text>
+<path class="ad-line" d="M270 252V278" marker-end="url(#ad-head)"/>
+<rect class="ad-moved" x="192" y="280" width="156" height="54" rx="8"/>
+<text class="ad-name" x="270" y="303">작업자</text>
+<text class="ad-sub" x="270" y="322">발송만</text>
+<path class="ad-line" d="M270 334V360" marker-end="url(#ad-head)"/>
+<rect class="ad-box" x="192" y="362" width="156" height="54" rx="8"/>
+<text class="ad-name" x="270" y="394">발송 사업자</text>
+</svg>
+<figcaption>큐와 배치는 양쪽에 있습니다. 굵은 테두리가 달라진 자리입니다.</figcaption>
+</figure>
 
 상상 속의 리뷰어를 기다릴 필요는 없습니다. 다음 설계에서는 큐를 그리기 전에 마감 창과 실패 허용부터 적어 보려 합니다. 답을 모르면 "안 정함"이라고 적겠습니다.
 
